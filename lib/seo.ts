@@ -6,7 +6,7 @@ export const SITE_URL = process.env.NEXT_PUBLIC_URL || "https://www.memberclubar
 
 // Imagen por defecto al compartir un link (1200x630). Los productos usan su propia foto.
 export const OG_IMAGE = {
-  url: "/og-member-club.png",
+  url: "/og-member-club-v2.png",
   width: 1200,
   height: 630,
   alt: "Member Club · Ropa y zapatillas importadas en Pinamar",

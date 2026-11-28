@@ -3,7 +3,19 @@ import { prisma } from "@/lib/prisma";
 import GiftExperience from "./GiftExperience";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Tu gift card · Member Club", robots: { index: false, follow: false } };
+// Vista previa del link (Instagram/WhatsApp): imagen propia de la gift card con el logo real.
+export const metadata: Metadata = {
+  title: "Tu gift card de 30% OFF · Member Club",
+  description: "Abrila, completá tus datos y recibí tu código para tu primera compra online.",
+  robots: { index: false, follow: false },
+  openGraph: {
+    title: "Tu gift card de 30% OFF · Member Club",
+    description: "Abrila, completá tus datos y recibí tu código para tu primera compra online.",
+    images: [{ url: "/og-gift.jpg", width: 1200, height: 630, alt: "Member Club · Gift card 30% OFF" }],
+    type: "website",
+  },
+  twitter: { card: "summary_large_image", images: ["/og-gift.jpg"] },
+};
 
 export default async function GiftPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
