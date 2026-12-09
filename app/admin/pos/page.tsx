@@ -60,6 +60,12 @@ function extractScannedVariantId(rawCode: string): string {
   }
 }
 
+// Codigo unico por cobro (crypto.randomUUID no existe en http sin https, ej. probando por wifi).
+function nuevoCodigo() {
+  try { if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID(); } catch {}
+  return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12) + "-" + Math.random().toString(36).slice(2, 12);
+}
+
 export default function PosPage() {
   // --- Caja ---
   // undefined = todavia no sabemos si hay caja abierta, null = no hay caja abierta
@@ -106,6 +112,12 @@ export default function PosPage() {
   // Pago dividido: monto que se paga con cada medio (texto del input)
   const [splitInputs, setSplitInputs] = useState<Record<PaymentMethod, string>>({ EFECTIVO: "", TARJETA: "", TRANSFERENCIA: "" });
   const [checkingOut, setCheckingOut] = useState(false);
+  // Anti cobro doble: un codigo por venta. Se mantiene en los reintentos (si se corta
+  // el wifi, reintentar no duplica) y se renueva recien cuando la venta sale bien.
+  const checkoutKeyRef = useRef<string | null>(null);
+  const busyRef = useRef(false);
+  // Si cambia el carrito es otra venta: codigo nuevo.
+  useEffect(() => { if (!busyRef.current) checkoutKeyRef.current = null; }, [cart]);
   const [checkoutError, setCheckoutError] = useState("");
   const [lastSale, setLastSale] = useState<{ orderId: string; orderNumber: number; total: number; customerName: string; customerPhone: string } | null>(null);
 
@@ -500,6 +512,9 @@ export default function PosPage() {
 
   const confirmCheckout = async () => {
     if (!canConfirm || !selectedMethod || cart.length === 0) return;
+    if (busyRef.current) return; // doble toque
+    busyRef.current = true;
+    if (!checkoutKeyRef.current) checkoutKeyRef.current = nuevoCodigo();
     setCheckingOut(true);
     setCheckoutError("");
     try {
@@ -515,6 +530,7 @@ export default function PosPage() {
           customerName: customerName.trim(),
           customerEmail: customerEmail.trim(),
           customerPhone: customerPhone.trim(),
+          idempotencyKey: checkoutKeyRef.current,
         }),
       });
       const data = await res.json();
@@ -527,8 +543,10 @@ export default function PosPage() {
           setCheckoutError(data.error || "No se pudo procesar el cobro");
         }
         setCheckingOut(false);
+        busyRef.current = false;
         return;
       }
+      checkoutKeyRef.current = null; // venta hecha: la proxima lleva codigo nuevo
       setLastSale({
         orderId: data.orderId,
         orderNumber: data.orderNumber,
@@ -546,10 +564,11 @@ export default function PosPage() {
       setCustomerPhone("");
     } catch {
       setCheckoutError(
-        "Se perdio la conexion y no sabemos si la venta se registro. Antes de reintentar, cerra este cartel y revisa 'Ventas de hoy' — si ya aparece, no vuelvas a cobrar."
+        "Se perdió la conexión. Podés volver a tocar Cobrar: si la venta ya se había registrado, no se cobra dos veces."
       );
     }
     setCheckingOut(false);
+    busyRef.current = false;
   };
 
   const openSalesModal = async () => {

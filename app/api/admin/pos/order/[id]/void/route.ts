@@ -39,8 +39,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     const createdBy = "pos:" + String(token.email || token.id);
 
+    let yaAnulada = false;
     await prisma.$transaction(async (tx) => {
-      await tx.order.update({ where: { id: order.id }, data: { status: "CANCELLED" } });
+      // Reclamo atomico: con doble toque, solo una anulacion devuelve el stock.
+      const claim = await tx.order.updateMany({ where: { id: order.id, status: { not: "CANCELLED" } }, data: { status: "CANCELLED" } });
+      if (claim.count === 0) { yaAnulada = true; return; }
 
       for (const item of order.items) {
         const variant = await tx.productVariant.findUnique({ where: { id: item.variantId } });
@@ -73,6 +76,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       }
     });
 
+    if (yaAnulada) {
+      return NextResponse.json({ error: "Esta venta ya estaba anulada" }, { status: 400 });
+    }
     refrescarTienda();
     return NextResponse.json({ ok: true });
   } catch (error) {

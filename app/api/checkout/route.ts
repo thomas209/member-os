@@ -21,8 +21,13 @@ export async function POST(request: Request) {
       ua: str(request.headers.get("user-agent")),
     };
 
-    if (!items || items.length === 0) {
+    if (!Array.isArray(items) || items.length === 0) {
       return NextResponse.json({ error: "El carrito esta vacio" }, { status: 400 });
+    }
+    // No se confia en lo que manda el navegador: cantidades enteras y razonables
+    // (antes una cantidad negativa bajaba el total).
+    if (items.length > 50 || items.some((i: any) => !i?.variantId || !Number.isInteger(i.quantity) || i.quantity < 1 || i.quantity > 20)) {
+      return NextResponse.json({ error: "Carrito invalido" }, { status: 400 });
     }
 
     // Validar stock y obtener productos
@@ -35,8 +40,9 @@ export async function POST(request: Request) {
         include: { product: { include: { brand: true } } },
       });
 
-      if (!variant) {
-        return NextResponse.json({ error: "Variante no encontrada" }, { status: 400 });
+      // Solo productos publicados, no archivados y con precio (los "solo local" no se venden online).
+      if (!variant || !variant.product.isActive || variant.product.deletedAt || !(Number(variant.product.price) > 0)) {
+        return NextResponse.json({ error: "Uno de los productos ya no esta disponible" }, { status: 400 });
       }
 
       if (variant.stock < item.quantity) {

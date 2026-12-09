@@ -18,18 +18,23 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Monto inicial invalido" }, { status: 400 });
     }
 
-    const existing = await prisma.cashRegisterSession.findFirst({ where: { status: "OPEN" } });
-    if (existing) {
+    // Candado de la base (dura lo que la transaccion): si se toca dos veces
+    // "Abrir caja", la segunda espera, ve la caja ya abierta y no crea otra.
+    const session = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(727001)`;
+      const existing = await tx.cashRegisterSession.findFirst({ where: { status: "OPEN" } });
+      if (existing) return null;
+      return tx.cashRegisterSession.create({
+        data: {
+          openedById: token.id as string,
+          openingAmount,
+          status: "OPEN",
+        },
+      });
+    });
+    if (!session) {
       return NextResponse.json({ error: "Ya hay una caja abierta" }, { status: 400 });
     }
-
-    const session = await prisma.cashRegisterSession.create({
-      data: {
-        openedById: token.id as string,
-        openingAmount,
-        status: "OPEN",
-      },
-    });
 
     return NextResponse.json({ session: { id: session.id } }, { status: 201 });
   } catch (error) {

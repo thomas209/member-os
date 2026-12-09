@@ -75,8 +75,17 @@ export async function POST(request: Request) {
     // Pago aprobado
     if (status === "approved" && order.status === "PENDING") {
       const oversoldItems: string[] = [];
+      let yaProcesado = false;
 
       await prisma.$transaction(async (tx) => {
+        // Reclamo atomico: solo UNA ejecucion pasa de PENDING a PAID. MP manda varios
+        // avisos por pago y a veces a la vez: los repetidos no tocan stock ni mandan avisos.
+        const claim = await tx.order.updateMany({
+          where: { id: orderId, status: "PENDING" },
+          data: { status: "PAID", paymentId: String(paymentId), paymentStatus: status },
+        });
+        if (claim.count === 0) { yaProcesado = true; return; }
+
         // Descontar stock de forma atomica (evita que dos pagos aprobados
         // en simultaneo para el mismo talle dejen el stock negativo o
         // vendan de mas). Si no alcanza el stock, no se bloquea el pago
@@ -149,6 +158,11 @@ export async function POST(request: Request) {
         }
       });
 
+      if (yaProcesado) {
+        console.log("Webhook MP repetido, ya procesado — Orden:", order.orderNumber);
+        return NextResponse.json({ received: true });
+      }
+
       console.log("Pago aprobado — Orden:", order.orderNumber, oversoldItems.length > 0 ? "(CON SOBREVENTA)" : "");
 
       // Email de confirmacion — si falla el envio no queremos que MP
@@ -192,8 +206,9 @@ export async function POST(request: Request) {
 
     // Pago rechazado o cancelado
     if (["rejected", "cancelled"].includes(status) && order.status === "PENDING") {
-      await prisma.order.update({
-        where: { id: orderId },
+      // updateMany con status PENDING: si justo se aprobo otro pago, no lo pisa.
+      await prisma.order.updateMany({
+        where: { id: orderId, status: "PENDING" },
         data: {
           status: "CANCELLED",
           paymentId: String(paymentId),

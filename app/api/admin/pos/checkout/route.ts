@@ -24,6 +24,7 @@ class CheckoutError extends Error {}
 // al mismo tiempo) y registra el movimiento de stock. Acepta un cupon
 // (couponCode) y/o un descuento manual en pesos (manualDiscount).
 export async function POST(request: NextRequest) {
+  let idemKey: string | null = null;
   try {
     const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
     if (!token?.id) {
@@ -32,6 +33,20 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const { items, paymentMethod, couponCode } = body;
+
+    // Anti cobro doble: el POS manda un codigo unico por cobro. Si la misma venta
+    // llega dos veces (doble toque, wifi que se corta y reintenta), se devuelve la
+    // venta ya hecha en vez de crear otra. Se guarda en paymentId, que es unico
+    // y no se usa en las ventas del local.
+    idemKey = typeof body.idempotencyKey === "string" && /^[A-Za-z0-9-]{8,100}$/.test(body.idempotencyKey)
+      ? "pos:" + body.idempotencyKey
+      : null;
+    if (idemKey) {
+      const previa = await prisma.order.findUnique({ where: { paymentId: idemKey } });
+      if (previa) {
+        return NextResponse.json({ orderId: previa.id, orderNumber: previa.orderNumber, total: Number(previa.total), duplicate: true });
+      }
+    }
     const manualDiscountInput = Math.max(0, Number(body.manualDiscount) || 0);
 
     // Datos del cliente son opcionales en el POS (se guardan igual que en el checkout online)
@@ -55,7 +70,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Para dividir el pago carga el monto de al menos dos medios" }, { status: 400 });
     }
 
-    const cashSession = await prisma.cashRegisterSession.findFirst({ where: { status: "OPEN" } });
+    const cashSession = await prisma.cashRegisterSession.findFirst({ where: { status: "OPEN" }, orderBy: { openedAt: "desc" } });
     if (!cashSession) {
       return NextResponse.json({ error: "No hay una caja abierta. Abri la caja antes de cobrar." }, { status: 400 });
     }
@@ -91,8 +106,12 @@ export async function POST(request: NextRequest) {
           include: { product: { include: { brand: true } } },
         });
 
-        if (!variant || !variant.product.isActive || variant.product.deletedAt) {
+        // Los ocultos de la web ("solo local") se venden igual en el local; los archivados no.
+        if (!variant || variant.product.deletedAt) {
           throw new StockError({ productName: "Producto no encontrado", size: "-", available: 0 });
+        }
+        if (!(Number(variant.product.price) > 0)) {
+          throw new CheckoutError(variant.product.name + " no tiene precio. Ponéselo en Productos antes de venderlo.");
         }
 
         // Update atomico con guarda de stock: solo descuenta si en este
@@ -176,6 +195,7 @@ export async function POST(request: NextRequest) {
           channel: "POS",
           paymentMethod,
           paymentSplit,
+          paymentId: idemKey ?? undefined,
           cashRegisterSessionId: cashSession.id,
           couponId: coupon?.id,
           couponCode: coupon?.code,
@@ -265,6 +285,13 @@ export async function POST(request: NextRequest) {
     }
     if (error instanceof CheckoutError) {
       return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    // Dos pedidos iguales al mismo tiempo: el segundo choca con el codigo unico.
+    if (error?.code === "P2002" && idemKey) {
+      try {
+        const previa = await prisma.order.findUnique({ where: { paymentId: idemKey } });
+        if (previa) return NextResponse.json({ orderId: previa.id, orderNumber: previa.orderNumber, total: Number(previa.total), duplicate: true });
+      } catch {}
     }
     console.error("Error en checkout POS:", error);
     return NextResponse.json({ error: "Error al procesar el cobro" }, { status: 500 });

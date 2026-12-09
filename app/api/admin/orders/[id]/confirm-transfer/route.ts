@@ -41,8 +41,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
 
     const oversoldItems: string[] = [];
+    let yaProcesado = false;
 
     await prisma.$transaction(async (tx) => {
+      // Reclamo atomico: con doble toque, solo una confirmacion descuenta stock y avisa.
+      const claim = await tx.order.updateMany({ where: { id: order.id, status: "PENDING" }, data: { status: "PAID", paymentStatus: "approved" } });
+      if (claim.count === 0) { yaProcesado = true; return; }
+
       for (const item of order.items) {
         const variant = await tx.productVariant.findUnique({ where: { id: item.variantId } });
         if (!variant) continue;
@@ -93,6 +98,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         await tx.coupon.update({ where: { id: order.couponId }, data: { usedCount: { increment: 1 } } });
       }
     });
+
+    if (yaProcesado) {
+      return NextResponse.json({ error: "Este pedido ya estaba confirmado" }, { status: 400 });
+    }
 
     if (order.guestEmail) {
       try {

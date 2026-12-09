@@ -14,8 +14,10 @@ export async function GET(request: Request) {
 
     const products = await prisma.product.findMany({
       where: {
-        isActive: true,
+        // Incluye los ocultos de la web ("solo local"): se venden en el local igual.
+        // Los sin precio no: primero hay que ponerles precio en Productos.
         deletedAt: null,
+        price: { gt: 0 },
         OR: [
           { name: { contains: q, mode: "insensitive" } },
           { variants: { some: { sku: { contains: q, mode: "insensitive" } } } },

@@ -28,8 +28,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       },
     });
 
-    if (!variant || !variant.product.isActive || variant.product.deletedAt) {
-      return NextResponse.json({ error: "Producto no encontrado o inactivo" }, { status: 404 });
+    // Los ocultos de la web ("solo local") se venden igual en el local; los archivados no.
+    if (!variant || variant.product.deletedAt) {
+      return NextResponse.json({ error: "Producto no encontrado o archivado" }, { status: 404 });
+    }
+    if (!(Number(variant.product.price) > 0)) {
+      return NextResponse.json({ error: variant.product.name + " no tiene precio. Ponéselo en Productos antes de venderlo." }, { status: 400 });
     }
 
     return NextResponse.json({
