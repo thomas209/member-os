@@ -601,3 +601,7 @@ body.nav-cargando .store-root > main { opacity: 0.4; transition: opacity 0.3s ea
   .co-items { display: flex; }
 }
 @media (prefers-reduced-motion: reduce) { .cart-hoja, .cart-velo { animation: none; } }
+
+/* Pie de la tienda: 4 columnas en compu, apiladas en el celu */
+.store-footer-grid { display: grid; grid-template-columns: 1fr; gap: 28px; }
+@media (min-width: 768px) { .store-footer-grid { grid-template-columns: repeat(4, 1fr); gap: 32px; } }

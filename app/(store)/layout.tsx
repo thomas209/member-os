@@ -9,6 +9,7 @@ import NavPill from "@/components/store/NavPill";
 import MobileNav from "@/components/store/MobileNav";
 import FavButton from "@/components/store/FavButton";
 import FavSheet from "@/components/store/FavSheet";
+import StoreFooter from "@/components/store/StoreFooter";
 
 const LOGO_URL = "https://res.cloudinary.com/dklvmlzds/image/upload/v1783912898/MEMBER_B_1_3_wyfasx.png";
 
@@ -109,11 +110,7 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
 
       <main style={{flex: 1}}>{children}</main>
 
-      <footer className="hidden md:block" style={{backgroundColor: "#FAFAFA", borderTop: "1px solid #E8E8E8", padding: "48px"}}>
-        <div style={{maxWidth: "1440px", margin: "0 auto"}}>
-          <p style={{fontSize: "13px", color: "#737373"}}>© 2026 Member Club. Todos los derechos reservados.</p>
-        </div>
-      </footer>
+      <StoreFooter />
 
       <CartDrawer />
       <FavSheet />

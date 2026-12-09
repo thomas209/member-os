@@ -24,6 +24,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/catalog?gender=MUJER`, changeFrequency: "daily", priority: 0.7 },
     { url: `${SITE_URL}/catalog?encargo=1`, changeFrequency: "weekly", priority: 0.6 },
     { url: `${SITE_URL}/stores`, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${SITE_URL}/cambios`, changeFrequency: "yearly", priority: 0.3 },
   ];
 
   const categoryRoutes: MetadataRoute.Sitemap = categories.map((c) => ({
