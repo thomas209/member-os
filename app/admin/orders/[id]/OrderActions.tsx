@@ -68,7 +68,8 @@ export default function OrderActions({
     setCheckedIds(items.filter((i) => !i.shippedAt).map((i) => i.id));
   }, [items]);
 
-  const isPendingTransfer = paymentMethod === "TRANSFERENCIA" && status === "PENDING";
+  // Tambien una transferencia cancelada (se cancela sola a las 72 h): si la plata llego tarde, se confirma igual.
+  const isPendingTransfer = paymentMethod === "TRANSFERENCIA" && (status === "PENDING" || status === "CANCELLED");
   const nextStatuses = (VALID_TRANSITIONS[status] || []).filter((s) => !(isPendingTransfer && s === "PAID"));
 
   const toggleItem = (id: string) => {
@@ -143,7 +144,9 @@ export default function OrderActions({
       {isPendingTransfer && (
         <div style={{marginBottom:"20px",padding:"16px",backgroundColor:"#FFFBEB",border:"1px solid #FDE68A"}}>
           <p style={{fontSize:"12px",color:"#92400E",marginBottom:"12px"}}>
-            Este pedido es por transferencia bancaria. Confirmalo recien cuando veas la plata acreditada — ahi se descuenta el stock y se le manda el email al cliente.
+            {status === "CANCELLED"
+              ? "Este pedido por transferencia se canceló porque no se confirmó a tiempo. Si la plata llegó igual, podés confirmarlo: se descuenta el stock y se le manda el email al cliente."
+              : "Este pedido es por transferencia bancaria. Confirmalo recien cuando veas la plata acreditada — ahi se descuenta el stock y se le manda el email al cliente."}
           </p>
           {!confirmingTransfer ? (
             <button

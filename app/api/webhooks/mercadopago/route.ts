@@ -73,7 +73,11 @@ export async function POST(request: Request) {
     }
 
     // Pago aprobado
-    if (status === "approved" && order.status === "PENDING") {
+    // Tambien si el pedido estaba CANCELADO (lo cancelo el proceso de las 48 h, o un
+    // rechazo anterior): la plata entro igual, asi que se toma y se deja una nota.
+    // Antes esos pagos quedaban en un pedido cancelado, sin stock ni mail.
+    const reabierto = order.status === "CANCELLED";
+    if (status === "approved" && (order.status === "PENDING" || reabierto) && order.channel === "ONLINE") {
       const oversoldItems: string[] = [];
       let yaProcesado = false;
 
@@ -81,7 +85,7 @@ export async function POST(request: Request) {
         // Reclamo atomico: solo UNA ejecucion pasa de PENDING a PAID. MP manda varios
         // avisos por pago y a veces a la vez: los repetidos no tocan stock ni mandan avisos.
         const claim = await tx.order.updateMany({
-          where: { id: orderId, status: "PENDING" },
+          where: { id: orderId, status: { in: ["PENDING", "CANCELLED"] } },
           data: { status: "PAID", paymentId: String(paymentId), paymentStatus: status },
         });
         if (claim.count === 0) { yaProcesado = true; return; }
@@ -139,12 +143,17 @@ export async function POST(request: Request) {
             status: "PAID",
             paymentId: String(paymentId),
             paymentStatus: status,
-            ...(oversoldItems.length > 0 && {
+            ...((oversoldItems.length > 0 || reabierto) && {
               notes:
                 (order.notes ? order.notes + "\n" : "") +
-                "⚠ Sin stock suficiente al confirmarse el pago: " +
-                oversoldItems.join(", ") +
-                ". Puede requerir reembolso parcial o contactar al cliente.",
+                (reabierto
+                  ? "⚠ Pago aprobado sobre un pedido que estaba cancelado (pago tardio o reintento despues de un rechazo). Revisá que esté todo bien.\n"
+                  : "") +
+                (oversoldItems.length > 0
+                  ? "⚠ Sin stock suficiente al confirmarse el pago: " +
+                    oversoldItems.join(", ") +
+                    ". Puede requerir reembolso parcial o contactar al cliente."
+                  : ""),
             }),
           },
         });
@@ -204,19 +213,17 @@ export async function POST(request: Request) {
       await sendMetaPurchase(order).catch((e) => console.error("No se pudo avisar la compra a Meta:", e));
     }
 
-    // Pago rechazado o cancelado
-    if (["rejected", "cancelled"].includes(status) && order.status === "PENDING") {
-      // updateMany con status PENDING: si justo se aprobo otro pago, no lo pisa.
+    // Pago rechazado o cancelado: el pedido NO se cancela, queda pendiente. El cliente
+    // puede reintentar con otra tarjeta en el mismo checkout de MP; si se cancelaba,
+    // ese segundo pago aprobado se perdia. Si nunca paga, lo cancela el proceso de
+    // las 48 h (que antes le manda el mail con un link nuevo para pagar).
+    if (["rejected", "cancelled"].includes(status ?? "") && order.status === "PENDING") {
       await prisma.order.updateMany({
         where: { id: orderId, status: "PENDING" },
-        data: {
-          status: "CANCELLED",
-          paymentId: String(paymentId),
-          paymentStatus: status,
-        },
+        data: { paymentStatus: status },
       });
 
-      console.log("Pago rechazado — Orden:", order.orderNumber);
+      console.log("Pago rechazado (el pedido sigue pendiente) — Orden:", order.orderNumber);
     }
 
     return NextResponse.json({ received: true });

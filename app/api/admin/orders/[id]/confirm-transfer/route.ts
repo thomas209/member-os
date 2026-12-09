@@ -36,16 +36,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (order.paymentMethod !== "TRANSFERENCIA") {
       return NextResponse.json({ error: "Este pedido no es por transferencia" }, { status: 400 });
     }
-    if (order.status !== "PENDING") {
+    // Tambien se puede confirmar si estaba CANCELADO (el proceso automatico cancela
+    // las transferencias a las 72 h): si la plata llego tarde, no se pierde el pedido.
+    if (order.status !== "PENDING" && order.status !== "CANCELLED") {
       return NextResponse.json({ error: "Este pedido ya no esta pendiente" }, { status: 400 });
     }
+    const reabierto = order.status === "CANCELLED";
 
     const oversoldItems: string[] = [];
     let yaProcesado = false;
 
     await prisma.$transaction(async (tx) => {
       // Reclamo atomico: con doble toque, solo una confirmacion descuenta stock y avisa.
-      const claim = await tx.order.updateMany({ where: { id: order.id, status: "PENDING" }, data: { status: "PAID", paymentStatus: "approved" } });
+      const claim = await tx.order.updateMany({ where: { id: order.id, status: { in: ["PENDING", "CANCELLED"] } }, data: { status: "PAID", paymentStatus: "approved" } });
       if (claim.count === 0) { yaProcesado = true; return; }
 
       for (const item of order.items) {
@@ -84,12 +87,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         data: {
           status: "PAID",
           paymentStatus: "approved",
-          ...(oversoldItems.length > 0 && {
+          ...((oversoldItems.length > 0 || reabierto) && {
             notes:
               (order.notes ? order.notes + "\n" : "") +
-              "⚠ Sin stock suficiente al confirmar la transferencia: " +
-              oversoldItems.join(", ") +
-              ". Puede requerir reembolso parcial o contactar al cliente.",
+              (reabierto ? "⚠ Transferencia confirmada sobre un pedido que estaba cancelado (llegó tarde).\n" : "") +
+              (oversoldItems.length > 0
+                ? "⚠ Sin stock suficiente al confirmar la transferencia: " +
+                  oversoldItems.join(", ") +
+                  ". Puede requerir reembolso parcial o contactar al cliente."
+                : ""),
           }),
         },
       });
