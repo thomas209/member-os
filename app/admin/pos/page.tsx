@@ -113,6 +113,17 @@ export default function PosPage() {
   // Se incrementa cada vez que se agrega un producto, para volver a
   // disparar la animacion de confirmacion aunque sea el mismo producto
   const [scanFlash, setScanFlash] = useState(0);
+  // Celu como lector: el celu manda escaneos, la compu los recibe en el carrito.
+  const [lectorMode, setLectorMode] = useState(false);
+  const [recibirCelu, setRecibirCelu] = useState(false);
+  const [lectorMsg, setLectorMsg] = useState("");
+  const remoteCursorRef = useRef(0);
+  useEffect(() => {
+    try {
+      setLectorMode(localStorage.getItem("memberos.pos.lector") === "1");
+      setRecibirCelu(localStorage.getItem("memberos.pos.recibir") === "1");
+    } catch {}
+  }, []);
 
   // --- Cobro ---
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -329,6 +340,29 @@ export default function PosPage() {
     lastCodeRef.current = variantId;
     lastScanTimeRef.current = now;
 
+    // Modo lector: este celu no cobra, manda el producto a la caja de la compu.
+    if (lectorMode) {
+      setError("");
+      setLectorMsg("Enviando…");
+      try {
+        const res = await fetch("/api/admin/pos/remote-scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ variantId }) });
+        const data = await res.json();
+        if (!res.ok) { setLectorMsg(""); setError(data.error || "No se pudo enviar a la caja"); return; }
+        setLectorMsg("✓ Enviado a la caja: " + data.name + " · talle " + data.size);
+        setScanFlash((n) => n + 1);
+        try { navigator.vibrate?.(80); } catch {}
+      } catch {
+        setLectorMsg("");
+        setError("Error de conexión");
+      }
+      return;
+    }
+
+    await addVariantToCart(variantId);
+  };
+
+  // Busca el talle y lo suma al carrito (lo usan el escaneo local y los escaneos que llegan del celu).
+  const addVariantToCart = async (variantId: string) => {
     setLoading(true);
     setError("");
     try {
@@ -354,6 +388,49 @@ export default function PosPage() {
       setError("Error de conexion");
     }
     setLoading(false);
+  };
+
+  // La compu: cada 2,5 s (solo con la pestaña a la vista) pregunta si el celu mando algo y lo suma al carrito.
+  useEffect(() => {
+    if (!recibirCelu || lectorMode || !cashSession) return;
+    let cancelado = false;
+    const arrancar = async () => {
+      // Al prender, se ignora lo que se haya escaneado antes
+      try {
+        const r = await fetch("/api/admin/pos/remote-scan?after=" + Date.now());
+        const d = await r.json();
+        remoteCursorRef.current = d.now || Date.now();
+      } catch { remoteCursorRef.current = Date.now(); }
+    };
+    const tick = async () => {
+      if (cancelado || document.visibilityState !== "visible") return;
+      try {
+        const r = await fetch("/api/admin/pos/remote-scan?after=" + remoteCursorRef.current);
+        const d = await r.json();
+        for (const sc of (d.scans || []) as { variantId: string; at: number }[]) {
+          if (sc.at > remoteCursorRef.current) remoteCursorRef.current = sc.at;
+          await addVariantToCart(sc.variantId);
+        }
+      } catch {}
+    };
+    arrancar();
+    const t = setInterval(tick, 2500);
+    return () => { cancelado = true; clearInterval(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recibirCelu, lectorMode, !!cashSession]);
+
+  const toggleLector = () => {
+    const v = !lectorMode;
+    setLectorMode(v);
+    setLectorMsg("");
+    if (v) setRecibirCelu(false);
+    try { localStorage.setItem("memberos.pos.lector", v ? "1" : "0"); if (v) localStorage.setItem("memberos.pos.recibir", "0"); } catch {}
+  };
+  const toggleRecibir = () => {
+    const v = !recibirCelu;
+    setRecibirCelu(v);
+    if (v) setLectorMode(false);
+    try { localStorage.setItem("memberos.pos.recibir", v ? "1" : "0"); if (v) localStorage.setItem("memberos.pos.lector", "0"); } catch {}
   };
 
   const handleSearchChange = (value: string) => {
@@ -681,6 +758,25 @@ export default function PosPage() {
           <div style={{ backgroundColor: "#F4F4F4", border: "1px solid #E8E8E8", borderRadius: "8px", padding: "10px 14px", marginBottom: "12px", display: "flex", justifyContent: "space-between", fontSize: "13px" }}>
             <span>✓ {movOk}</span>
             <button onClick={() => setMovOk("")} style={{ background: "none", border: "none", cursor: "pointer", fontSize: "16px" }}>×</button>
+          </div>
+        )}
+        {/* Celu / iPad como lector: este aparato manda lo que escanea a la caja de la compu */}
+        {cashSession && (
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "12px" }}>
+            <button onClick={toggleLector}
+              style={{ padding: "8px 12px", fontSize: "12px", fontWeight: 600, borderRadius: "999px", cursor: "pointer", border: "1px solid " + (lectorMode ? "#0A0A0A" : "#E8E8E8"), backgroundColor: lectorMode ? "#0A0A0A" : "white", color: lectorMode ? "white" : "#0A0A0A" }}>
+              📱 {lectorMode ? "Usando como lector (toca para salir)" : "Usar como lector"}
+            </button>
+            <button onClick={toggleRecibir}
+              style={{ padding: "8px 12px", fontSize: "12px", fontWeight: 600, borderRadius: "999px", cursor: "pointer", border: "1px solid " + (recibirCelu ? "#16A34A" : "#E8E8E8"), backgroundColor: recibirCelu ? "#DCFCE7" : "white", color: recibirCelu ? "#166534" : "#0A0A0A" }}>
+              💻 {recibirCelu ? "Recibiendo del celu/iPad ●" : "Recibir del celu/iPad"}
+            </button>
+          </div>
+        )}
+        {lectorMode && (
+          <div style={{ backgroundColor: "#0A0A0A", color: "white", borderRadius: "8px", padding: "12px 14px", marginBottom: "12px", fontSize: "13px" }}>
+            <b>Modo lector.</b> Lo que escanees acá aparece en el carrito de la compu, y se cobra ahí.
+            {lectorMsg && <div style={{ marginTop: "6px", fontSize: "14px", fontWeight: 600 }}>{lectorMsg}</div>}
           </div>
         )}
         {lastSale && (
