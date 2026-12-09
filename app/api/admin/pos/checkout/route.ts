@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { refrescarTienda } from "@/lib/storeCache";
 import { upsertCustomerByEmail } from "@/lib/customerCrm";
 import { sendLocalSaleEmail } from "@/lib/email";
+import { getOrCreateLocalWebCoupon, LOCAL_WEB_COUPON } from "@/lib/localWebCoupon";
 import { sendPosReceiptWhatsApp } from "@/lib/social/whatsappOrder";
 import { POS_METHODS, readSplit, paymentLabel, type PaymentSplit } from "@/lib/payment-split";
 
@@ -251,6 +252,11 @@ export async function POST(request: NextRequest) {
 
         if (orderWithItems) {
           const baseUrl = process.env.NEXT_PUBLIC_URL || "http://localhost:3000";
+          // Cupon personal para que la proxima compra la haga en la web. Si falla, el mail sale igual sin cupon.
+          const cupon = await getOrCreateLocalWebCoupon(customerEmail).catch((e) => {
+            console.error("No se pudo crear el cupon web para cliente del local:", e);
+            return null;
+          });
           // Mail propio de venta en el local (no el de la web: nada de envio ni "lo estamos preparando").
           await sendLocalSaleEmail({
             to: customerEmail,
@@ -270,6 +276,14 @@ export async function POST(request: NextRequest) {
             total: Number(orderWithItems.total),
             pago: paymentLabel(orderWithItems.paymentMethod || "EFECTIVO", orderWithItems.paymentSplit),
             receiptUrl: baseUrl + "/receipt/" + orderWithItems.id,
+            cupon: cupon
+              ? {
+                  code: cupon.code,
+                  percent: LOCAL_WEB_COUPON.percent,
+                  vence: cupon.validUntil.toLocaleDateString("es-AR", { day: "numeric", month: "long", timeZone: "America/Argentina/Buenos_Aires" }),
+                  tiendaUrl: baseUrl + "/catalog?utm_source=local&utm_medium=email&utm_campaign=cupon-web",
+                }
+              : undefined,
           });
           mailSent = true;
         }

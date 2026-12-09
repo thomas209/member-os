@@ -137,6 +137,7 @@ export async function sendLocalSaleEmail(params: {
   total: number;
   pago: string;
   receiptUrl: string;
+  cupon?: { code: string; percent: number; vence: string; tiendaUrl: string };
 }) {
   const { to, ...props } = params;
   const { data, error } = await resend.emails.send({

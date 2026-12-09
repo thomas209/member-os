@@ -3,6 +3,7 @@ import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
 import { sendOrderConfirmationEmail, sendLocalSaleEmail, datosEntrega } from "@/lib/email";
 import { paymentLabel } from "@/lib/payment-split";
+import { findLocalWebCoupon, LOCAL_WEB_COUPON } from "@/lib/localWebCoupon";
 
 // Reenvia el mail de comprobante de un pedido ya existente (online o POS).
 // Usa la misma plantilla que la confirmacion original — se usa cuando el
@@ -48,6 +49,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     // Venta del local: su propio mail (sin envio ni seguimiento).
     if (order.channel === "POS") {
+      const cupon = await findLocalWebCoupon(order.guestEmail).catch(() => null);
       await sendLocalSaleEmail({
         to: order.guestEmail,
         firstName: order.guestFirstName || "",
@@ -58,6 +60,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         total: Number(order.total),
         pago: paymentLabel(order.paymentMethod || "EFECTIVO", order.paymentSplit),
         receiptUrl: baseUrl + "/receipt/" + order.id,
+        cupon: cupon
+          ? {
+              code: cupon.code,
+              percent: LOCAL_WEB_COUPON.percent,
+              vence: cupon.validUntil.toLocaleDateString("es-AR", { day: "numeric", month: "long", timeZone: "America/Argentina/Buenos_Aires" }),
+              tiendaUrl: baseUrl + "/catalog?utm_source=local&utm_medium=email&utm_campaign=cupon-web",
+            }
+          : undefined,
       });
       return NextResponse.json({ ok: true });
     }

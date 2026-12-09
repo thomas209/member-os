@@ -12,9 +12,11 @@ type LocalSaleEmailProps = {
   total: number;
   pago: string; // ej. "Efectivo $100.000 + Tarjeta $60.000"
   receiptUrl: string;
+  // Cupon personal para comprar en la web (lib/localWebCoupon). Si no viene, no se muestra.
+  cupon?: { code: string; percent: number; vence: string; tiendaUrl: string };
 };
 
-export default function LocalSaleEmail({ firstName, orderNumber, items, subtotal, discountAmount, total, pago, receiptUrl }: LocalSaleEmailProps) {
+export default function LocalSaleEmail({ firstName, orderNumber, items, subtotal, discountAmount, total, pago, receiptUrl, cupon }: LocalSaleEmailProps) {
   const venta = nroPedido(orderNumber);
   return (
     <Marco pedido={venta} preview={"Tu comprobante de compra en Member Club " + venta}>
@@ -41,8 +43,24 @@ export default function LocalSaleEmail({ firstName, orderNumber, items, subtotal
         </Bajada>
       </Panel>
 
+      {cupon && (
+        <Panel style={{ margin: "0 0 12px 0", border: "1px dashed #0A0A0A", backgroundColor: "#FFFFFF" }}>
+          <Rotulo style={{ margin: "0 0 8px 0" }}>Tu próxima compra, desde casa</Rotulo>
+          <Bajada style={{ margin: "0 0 12px 0" }}>
+            Te regalamos {cupon.percent}% OFF para comprar en memberclubargentina.com. Envíos a todo el país.
+          </Bajada>
+          <div style={{ fontFamily: "monospace", fontSize: "22px", fontWeight: 700, letterSpacing: "0.12em", textAlign: "center", padding: "12px", backgroundColor: "#F4F4F5", borderRadius: "10px" }}>
+            {cupon.code}
+          </div>
+          <Bajada style={{ margin: "10px 0 14px 0", fontSize: "12px" }}>
+            Válido hasta el {cupon.vence}, un solo uso, con este email. No se suma con el descuento por transferencia.
+          </Bajada>
+          <Boton href={cupon.tiendaUrl}>Ir a la tienda</Boton>
+        </Panel>
+      )}
+
       <div style={{ height: "20px", lineHeight: "20px", fontSize: "1px" }}>&nbsp;</div>
-      <Boton href={receiptUrl}>Ver comprobante</Boton>
+      <Boton href={receiptUrl} claro={!!cupon}>Ver comprobante</Boton>
     </Marco>
   );
 }
