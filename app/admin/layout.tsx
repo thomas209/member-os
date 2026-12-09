@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import AdminIcon from "@/components/admin/AdminIcon";
+import NotificationBell from "@/components/admin/NotificationBell";
 
 type NavLink = { href: string; label: string; icon: string };
 type NavGroup = { title: string; links: NavLink[] };
@@ -96,6 +97,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <b>Backoffice</b>
           </div>
           <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+            {role && role !== "VENDEDOR" && <NotificationBell />}
             {role !== "VENDEDOR" && <Link href="/" className="adm-store"><AdminIcon name="tienda" size={16} />Tienda</Link>}
             <button onClick={salir} className="adm-store" style={{ background: "none", cursor: "pointer" }}>{userName ? userName.split(" ")[0] + " · " : ""}Salir</button>
           </div>
@@ -111,9 +113,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       {/* COMPU: barra lateral */}
       <aside className="adm-side">
-        <div className="adm-brand">
-          <span className="adm-kicker">Member OS</span>
-          <b>Backoffice</b>
+        <div className="adm-brand" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+          <div>
+            <span className="adm-kicker">Member OS</span>
+            <b>Backoffice</b>
+          </div>
+          {role && role !== "VENDEDOR" && <NotificationBell />}
         </div>
         <nav>
           {visibleGroups.map((g) => (

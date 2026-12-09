@@ -10,7 +10,8 @@ export async function POST(request: NextRequest) {
   try {
     const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
     if (!token) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
-    const createdBy = "admin:" + String(token.email || token.id || "backoffice");
+    // "vendedora:" marca los movimientos de las vendedoras (de ahi salen los avisos del panel).
+    const createdBy = (token.role === "VENDEDOR" ? "vendedora:" : "admin:") + String(token.email || token.id || "backoffice");
 
     const { productId, changes, motivo: motivoRaw } = await request.json();
     const motivo = String(motivoRaw || "").trim().slice(0, 200);
