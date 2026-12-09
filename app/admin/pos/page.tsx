@@ -912,7 +912,8 @@ export default function PosPage() {
       {/* MODAL DE COBRO */}
       {showPaymentModal && (
         <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, padding: "16px" }}>
-          <div style={{ backgroundColor: "white", borderRadius: "12px", padding: "24px", width: "100%", maxWidth: "380px" }}>
+          {/* Con scroll: con cupon + descuento + datos del cliente queda mas alto que la pantalla. */}
+          <div style={{ backgroundColor: "white", borderRadius: "12px", padding: "24px", width: "100%", maxWidth: "380px", maxHeight: "calc(100dvh - 32px)", overflowY: "auto", overscrollBehavior: "contain" }}>
             <h2 style={{ fontSize: "18px", fontWeight: "700", marginBottom: "4px" }}>Cobrar ${totalToCharge.toLocaleString("es-AR")}</h2>
             <p style={{ fontSize: "13px", color: "#737373", marginBottom: "16px" }}>Elegi el metodo de pago</p>
 
@@ -1138,7 +1139,8 @@ export default function PosPage() {
               </p>
             )}
 
-            <div style={{ display: "flex", gap: "8px" }}>
+            {/* Botones fijos abajo: siempre a la vista aunque se scrollee */}
+            <div style={{ display: "flex", gap: "8px", position: "sticky", bottom: "-24px", backgroundColor: "white", padding: "12px 0 24px", marginBottom: "-24px", borderTop: "1px solid #F4F4F4" }}>
               <button
                 onClick={() => setShowPaymentModal(false)}
                 disabled={checkingOut}
@@ -1171,7 +1173,7 @@ export default function PosPage() {
       {/* MODAL DE APERTURA DE CAJA */}
       {showOpenModal && (
         <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, padding: "16px" }}>
-          <div style={{ backgroundColor: "white", borderRadius: "12px", padding: "24px", width: "100%", maxWidth: "360px" }}>
+          <div style={{ backgroundColor: "white", borderRadius: "12px", padding: "24px", width: "100%", maxWidth: "360px", maxHeight: "calc(100dvh - 32px)", overflowY: "auto" }}>
             <h2 style={{ fontSize: "18px", fontWeight: "700", marginBottom: "6px" }}>Abrir caja</h2>
             <p style={{ fontSize: "13px", color: "#737373", marginBottom: "20px" }}>
               Ingresa el monto de efectivo inicial para poder cobrar.
@@ -1222,7 +1224,7 @@ export default function PosPage() {
       {/* MODAL DE CIERRE DE CAJA */}
       {showCloseModal && (
         <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, padding: "16px" }}>
-          <div style={{ backgroundColor: "white", borderRadius: "12px", padding: "24px", width: "100%", maxWidth: "380px" }}>
+          <div style={{ backgroundColor: "white", borderRadius: "12px", padding: "24px", width: "100%", maxWidth: "380px", maxHeight: "calc(100dvh - 32px)", overflowY: "auto" }}>
             {!closeResult ? (
               <>
                 <h2 style={{ fontSize: "18px", fontWeight: "700", marginBottom: "16px" }}>Cerrar caja</h2>
