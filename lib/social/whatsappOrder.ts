@@ -51,6 +51,24 @@ export async function sendOrderWhatsApp(order: OrderForWa) {
   if (addr.whatsappOptIn === false) return { sent: false, reason: "el cliente no quiso WhatsApp" };
   const to = waNumberAR(order.guestPhone || addr.phone);
   if (!to) return { sent: false, reason: "sin teléfono válido" };
+  return enviarPlantilla(template, to, order, `[Aviso automático] Pedido #${order.orderNumber} confirmado + link de seguimiento`);
+}
+
+// Comprobante de una venta del LOCAL (POS), automatico al cobrar si se cargo el telefono.
+// Usa otra plantilla (WHATSAPP_POS_TEMPLATE), categoria "Utility", idioma es_AR:
+//   Cuerpo: ¡Hola {{1}}! Gracias por tu compra en Member Club 🙌 Acá tenés el
+//           comprobante de tu compra #{{2}}.
+//   Botón (URL dinámica): "Ver comprobante" -> https://www.memberclubargentina.com/receipt/{{1}}
+// Sin la variable configurada no hace nada (queda el boton manual del POS).
+export async function sendPosReceiptWhatsApp(order: OrderForWa) {
+  const template = process.env.WHATSAPP_POS_TEMPLATE;
+  if (!template || !whatsappConfigured()) return { sent: false, reason: "WhatsApp o plantilla sin configurar" };
+  const to = waNumberAR(order.guestPhone);
+  if (!to) return { sent: false, reason: "sin teléfono válido" };
+  return enviarPlantilla(template, to, order, `[Aviso automático] Comprobante de la compra #${order.orderNumber} en el local`);
+}
+
+async function enviarPlantilla(template: string, to: string, order: OrderForWa, textoInbox: string) {
   const nombre = (order.guestFirstName || "").trim().split(/\s+/)[0] || "👋";
 
   const res = await fetch(`https://graph.facebook.com/${VERSION}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
@@ -89,7 +107,7 @@ export async function sendOrderWhatsApp(order: OrderForWa) {
       conversationId: conv.id,
       externalId: data.messages?.[0]?.id || null,
       direction: "out",
-      text: `[Aviso automático] Pedido #${order.orderNumber} confirmado + link de seguimiento`,
+      text: textoInbox,
       sentBy: "bot",
       sentAt: now,
     },

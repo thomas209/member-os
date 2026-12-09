@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { refrescarTienda } from "@/lib/storeCache";
 import { upsertCustomerByEmail } from "@/lib/customerCrm";
 import { sendOrderConfirmationEmail } from "@/lib/email";
+import { sendPosReceiptWhatsApp } from "@/lib/social/whatsappOrder";
 import { POS_METHODS, readSplit, type PaymentSplit } from "@/lib/payment-split";
 
 // MIXTO = pago dividido (parte efectivo, parte tarjeta y/o transferencia)
@@ -233,6 +234,8 @@ export async function POST(request: NextRequest) {
     // confirmacion que recibe una compra online (con el link publico al
     // comprobante). Va en un try/catch aparte para que si Resend falla
     // (o no esta configurado) la venta ya cobrada no se vea afectada.
+    let mailSent = false;
+    let whatsappSent = false;
     if (customerEmail) {
       try {
         const orderWithItems = await prisma.order.findUnique({
@@ -267,9 +270,21 @@ export async function POST(request: NextRequest) {
             total: Number(orderWithItems.total),
             receiptUrl: baseUrl + "/receipt/" + orderWithItems.id,
           });
+          mailSent = true;
         }
       } catch (emailError) {
         console.error("Error enviando mail de confirmacion de venta POS:", emailError);
+      }
+    }
+
+    // WhatsApp automatico con el comprobante (si hay telefono y la plantilla esta configurada).
+    // Si falla, la venta ya esta hecha: en el POS queda el boton para mandarlo a mano.
+    if (customerPhone) {
+      try {
+        const r = await sendPosReceiptWhatsApp({ id: order.id, orderNumber: order.orderNumber, guestFirstName, guestPhone: customerPhone });
+        whatsappSent = r.sent;
+      } catch (waError) {
+        console.error("Error enviando WhatsApp del comprobante POS:", waError);
       }
     }
 
@@ -278,6 +293,8 @@ export async function POST(request: NextRequest) {
       orderId: order.id,
       orderNumber: order.orderNumber,
       total: Number(order.total),
+      mailSent,
+      whatsappSent,
     });
   } catch (error: any) {
     if (error instanceof StockError) {

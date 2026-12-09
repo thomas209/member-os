@@ -119,7 +119,7 @@ export default function PosPage() {
   // Si cambia el carrito es otra venta: codigo nuevo.
   useEffect(() => { if (!busyRef.current) checkoutKeyRef.current = null; }, [cart]);
   const [checkoutError, setCheckoutError] = useState("");
-  const [lastSale, setLastSale] = useState<{ orderId: string; orderNumber: number; total: number; customerName: string; customerPhone: string } | null>(null);
+  const [lastSale, setLastSale] = useState<{ orderId: string; orderNumber: number; total: number; customerName: string; customerPhone: string; mailSent?: boolean; whatsappSent?: boolean } | null>(null);
 
   // --- Cupon y descuento manual (se cargan al momento de cobrar) ---
   const [couponCodeInput, setCouponCodeInput] = useState("");
@@ -553,6 +553,8 @@ export default function PosPage() {
         total: data.total,
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim(),
+        mailSent: !!data.mailSent,
+        whatsappSent: !!data.whatsappSent,
       });
       setCart([]);
       setLastScanned(null);
@@ -641,6 +643,11 @@ export default function PosPage() {
           <div style={{ backgroundColor: "#DCFCE7", border: "1px solid #16A34A", borderRadius: "8px", padding: "12px 16px", marginBottom: "16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px" }}>
             <p style={{ fontSize: "13px", color: "#16A34A", fontWeight: "600" }}>
               Venta #{lastSale.orderNumber} cobrada · ${lastSale.total.toLocaleString("es-AR")}
+              {(lastSale.mailSent || lastSale.whatsappSent) && (
+                <span style={{ display: "block", fontWeight: "400", fontSize: "12px", marginTop: "2px" }}>
+                  ✓ Comprobante enviado por {[lastSale.mailSent && "mail", lastSale.whatsappSent && "WhatsApp"].filter(Boolean).join(" y ")}
+                </span>
+              )}
             </p>
             <div style={{ display: "flex", alignItems: "center", gap: "12px", flexShrink: 0 }}>
               <a
@@ -663,7 +670,7 @@ export default function PosPage() {
                   rel="noopener noreferrer"
                   style={{ fontSize: "12px", fontWeight: "600", color: "#16A34A", textDecoration: "underline" }}
                 >
-                  Enviar por WhatsApp
+                  {lastSale.whatsappSent ? "Reenviar por WhatsApp" : "Enviar por WhatsApp"}
                 </a>
               )}
               <button onClick={() => setLastSale(null)} style={{ background: "none", border: "none", color: "#16A34A", cursor: "pointer", fontSize: "16px" }}>×</button>
