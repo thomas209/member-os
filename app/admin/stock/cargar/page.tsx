@@ -10,6 +10,18 @@ const SIZES_ZAPATILLAS = ["36", "37", "38", "39", "40", "41", "42", "43", "44", 
 const SIZES_ROPA = ["XS", "S", "M", "L", "XL", "XXL"];
 
 type Opcion = { id: string; name: string };
+type Existente = {
+  id: string; name: string; isActive: boolean; colorName: string | null;
+  brand: { name: string }; category: { name: string };
+  images: { url: string }[]; variants: { size: string; stock: number }[];
+};
+
+function tallesPara(categoria: string) {
+  const c = categoria.toLowerCase();
+  if (["ropa", "remera", "buzo", "campera", "pantal"].some(k => c.includes(k))) return SIZES_ROPA;
+  if (c.includes("zapatilla")) return SIZES_ZAPATILLAS;
+  return ["U", ...SIZES_ROPA, ...SIZES_ZAPATILLAS];
+}
 
 function guardado(key: string) {
   try { return localStorage.getItem(key) || ""; } catch { return ""; }
@@ -36,6 +48,8 @@ export default function CargarStockPage() {
   const [error, setError] = useState("");
   const [ok, setOk] = useState("");
   const [cargados, setCargados] = useState(0);
+  const [parecidos, setParecidos] = useState<Existente[]>([]);
+  const [existente, setExistente] = useState<Existente | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -46,13 +60,23 @@ export default function CargarStockPage() {
     setCategoryId(guardado("stockCargar.categoryId"));
   }, []);
 
-  const catName = (categories.find(c => c.id === categoryId)?.name || "").toLowerCase();
-  const baseSizes = catName.includes("ropa") || catName.includes("remera") || catName.includes("buzo") || catName.includes("campera") || catName.includes("pantal")
-    ? SIZES_ROPA
-    : catName.includes("zapatilla")
-      ? SIZES_ZAPATILLAS
-      : ["U", ...SIZES_ROPA, ...SIZES_ZAPATILLAS];
+  // "¿Ya esta cargado?": busca parecidos mientras escribis el nombre, para no duplicar.
+  useEffect(() => {
+    if (existente) return;
+    const q = name.trim();
+    if (q.length < 3) { setParecidos([]); return; }
+    const t = setTimeout(() => {
+      fetch("/api/admin/products?q=" + encodeURIComponent(q)).then(r => r.json()).then(d => setParecidos(d.products || [])).catch(() => {});
+    }, 300);
+    return () => clearTimeout(t);
+  }, [name, existente]);
+
+  const catName = existente ? existente.category.name : (categories.find(c => c.id === categoryId)?.name || "");
+  const baseSizes = existente
+    ? [...existente.variants.map(v => v.size), ...tallesPara(catName).filter(t => !existente.variants.some(v => v.size === t))]
+    : tallesPara(catName);
   const sizes = [...baseSizes, ...extraSizes.filter(s => !baseSizes.includes(s))];
+  const stockActual = (size: string) => existente?.variants.find(v => v.size === size)?.stock ?? 0;
   const totalUnidades = Object.values(stock).reduce((a, b) => a + b, 0);
   const tienePrecio = Number(price) > 0;
 
@@ -80,7 +104,8 @@ export default function CargarStockPage() {
 
   const cambiarStock = (size: string, delta: number) => {
     setStock(prev => {
-      const n = Math.max(0, (prev[size] || 0) + delta);
+      const minimo = existente ? -stockActual(size) : 0;
+      const n = Math.max(minimo, (prev[size] || 0) + delta);
       const copia = { ...prev };
       if (n === 0) delete copia[size]; else copia[size] = n;
       return copia;
@@ -109,6 +134,32 @@ export default function CargarStockPage() {
 
   const elegirMarca = (id: string) => { setBrandId(id); guardar("stockCargar.brandId", id); };
   const elegirCategoria = (id: string) => { setCategoryId(id); guardar("stockCargar.categoryId", id); setStock({}); setExtraSizes([]); };
+
+  const usarExistente = (p: Existente) => {
+    setExistente(p); setParecidos([]); setStock({}); setExtraSizes([]); setError(""); setOk("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const salirDeExistente = () => { setExistente(null); setName(""); setStock({}); setExtraSizes([]); };
+
+  const onSumarStock = async () => {
+    if (!existente) return;
+    setError(""); setOk("");
+    const changes = Object.entries(stock).filter(([, d]) => d !== 0).map(([size, delta]) => ({ size, delta }));
+    if (!changes.length) return setError("No cambiaste ningún talle");
+    setGuardando(true);
+    try {
+      const res = await fetch("/api/admin/stock/adjust", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productId: existente.id, changes }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Error al guardar");
+      const neto = changes.reduce((a, c) => a + c.delta, 0);
+      setOk(`✓ ${existente.name} · ${neto >= 0 ? "+" : ""}${neto} u.`);
+      setCargados(n => n + 1);
+      salirDeExistente();
+    } catch (err: any) {
+      setError(err.message || "Error de conexión");
+    }
+    setGuardando(false);
+  };
 
   const onGuardar = async () => {
     setError("");
@@ -164,6 +215,19 @@ export default function CargarStockPage() {
 
       {ok && <div style={{ backgroundColor: "#DCFCE7", color: "#166534", padding: "12px 14px", fontSize: "14px", marginBottom: "20px" }}>{ok}</div>}
 
+      {existente && (
+        <div style={{ ...bloque, display: "flex", gap: "12px", alignItems: "center", padding: "12px", border: "1px solid #0A0A0A", backgroundColor: "white" }}>
+          {existente.images[0] ? <img src={existente.images[0].url} alt="" style={{ width: "64px", height: "80px", objectFit: "cover" }} /> : <div style={{ width: "64px", height: "80px", backgroundColor: "#F4F4F4" }} />}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <p style={{ fontSize: "11px", color: "#737373", textTransform: "uppercase", letterSpacing: "0.08em" }}>Sumando stock a</p>
+            <p style={{ fontSize: "15px", fontWeight: 600 }}>{existente.name}</p>
+            <p style={{ fontSize: "12px", color: "#737373" }}>{existente.brand.name} · {existente.isActive ? "En la web" : "Solo local"}</p>
+          </div>
+          <button type="button" onClick={salirDeExistente} style={{ ...chip(false), padding: "8px 12px", fontSize: "12px" }}>Cambiar</button>
+        </div>
+      )}
+
+      {!existente && <>
       {/* FOTO */}
       <div style={bloque}>
         <input ref={fileRef} type="file" accept="image/*" capture="environment" onChange={onFoto} style={{ display: "none" }} />
@@ -195,6 +259,24 @@ export default function CargarStockPage() {
       <div style={bloque}>
         <label style={label}>Nombre</label>
         <input value={name} onChange={e => setName(e.target.value)} placeholder="Ej: Air Force 1 Blanca" style={input} />
+        {parecidos.length > 0 && (
+          <div style={{ marginTop: "10px", border: "1px solid #FDE68A", backgroundColor: "#FFFBEB" }}>
+            <p style={{ fontSize: "12px", fontWeight: 600, color: "#92400E", padding: "10px 12px 4px" }}>¿Ya está cargado? Sumale stock en vez de duplicarlo:</p>
+            {parecidos.map(p => {
+              const total = p.variants.reduce((a, v) => a + v.stock, 0);
+              return (
+                <div key={p.id} style={{ display: "flex", alignItems: "center", gap: "10px", padding: "8px 12px", borderTop: "1px solid #FEF3C7" }}>
+                  {p.images[0] ? <img src={p.images[0].url} alt="" style={{ width: "40px", height: "50px", objectFit: "cover", flexShrink: 0 }} /> : <div style={{ width: "40px", height: "50px", backgroundColor: "#F4F4F4", flexShrink: 0 }} />}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <p style={{ fontSize: "13px", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</p>
+                    <p style={{ fontSize: "11px", color: "#737373" }}>{p.brand.name} · {total} u. · {p.isActive ? "web" : "solo local"}</p>
+                  </div>
+                  <button type="button" onClick={() => usarExistente(p)} style={{ ...chip(true), padding: "8px 10px", fontSize: "12px" }}>Sumar stock</button>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* MARCA */}
@@ -220,19 +302,23 @@ export default function CargarStockPage() {
           {categories.map(c => <button key={c.id} type="button" onClick={() => elegirCategoria(c.id)} style={chip(categoryId === c.id)}>{c.name}</button>)}
         </div>
       </div>
+      </>}
 
       {/* TALLES */}
       <div style={bloque}>
-        <label style={label}>Stock por talle {totalUnidades > 0 && <span style={{ color: "#0A0A0A" }}>· {totalUnidades} u.</span>}</label>
+        <label style={label}>{existente ? "Cuánto sumar (o restar) por talle" : "Stock por talle"} {totalUnidades !== 0 && <span style={{ color: "#0A0A0A" }}>· {totalUnidades > 0 && existente ? "+" : ""}{totalUnidades} u.</span>}</label>
         <div style={{ border: "1px solid #E8E8E8", backgroundColor: "white" }}>
           {sizes.map(s => {
             const n = stock[s] || 0;
             return (
               <div key={s} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 6px 6px 14px", borderBottom: "1px solid #F4F4F4" }}>
-                <span style={{ fontFamily: "monospace", fontWeight: 600, fontSize: "15px", color: n ? "#0A0A0A" : "#A3A3A3" }}>{s === "U" ? "Único" : s}</span>
+                <span style={{ fontFamily: "monospace", fontWeight: 600, fontSize: "15px", color: n || stockActual(s) ? "#0A0A0A" : "#A3A3A3" }}>
+                  {s === "U" ? "Único" : s}
+                  {existente && <span style={{ fontFamily: "inherit", fontWeight: 400, fontSize: "12px", color: "#737373", marginLeft: "8px" }}>hay {stockActual(s)}{n ? ` → ${stockActual(s) + n}` : ""}</span>}
+                </span>
                 <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                  <button type="button" onClick={() => cambiarStock(s, -1)} style={{ ...btnPaso, opacity: n ? 1 : 0.35 }}>−</button>
-                  <span style={{ width: "36px", textAlign: "center", fontSize: "16px", fontWeight: 700 }}>{n}</span>
+                  <button type="button" onClick={() => cambiarStock(s, -1)} style={{ ...btnPaso, opacity: n > (existente ? -stockActual(s) : 0) ? 1 : 0.35 }}>−</button>
+                  <span style={{ width: "36px", textAlign: "center", fontSize: "16px", fontWeight: 700, color: n < 0 ? "#DC2626" : "inherit" }}>{existente && n > 0 ? "+" + n : n}</span>
                   <button type="button" onClick={() => cambiarStock(s, 1)} style={btnPaso}>+</button>
                 </div>
               </div>
@@ -245,10 +331,11 @@ export default function CargarStockPage() {
         </div>
       </div>
 
+      {!existente && <>
       {/* PRECIO + WEB */}
       <div style={bloque}>
         <label style={label}>Precio (opcional)</label>
-        <input value={price} onChange={e => { setPrice(e.target.value.replace(/[^0-9]/g, "")); }} inputMode="numeric" placeholder="$" style={input} />
+        <input value={price ? "$" + Number(price).toLocaleString("es-AR") : ""} onChange={e => { setPrice(e.target.value.replace(/[^0-9]/g, "").replace(/^0+/, "")); }} inputMode="numeric" placeholder="$" style={input} />
       </div>
 
       <div style={{ ...bloque, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px", border: "1px solid #E8E8E8", backgroundColor: "white" }}>
@@ -261,14 +348,15 @@ export default function CargarStockPage() {
           <span style={{ position: "absolute", top: "3px", left: tienePrecio && enWeb ? "25px" : "3px", width: "24px", height: "24px", borderRadius: "12px", backgroundColor: "white", transition: "left .15s" }} />
         </button>
       </div>
+      </>}
 
       {error && <p style={{ color: "#DC2626", fontSize: "14px", marginBottom: "12px" }}>{error}</p>}
 
       {/* GUARDAR fijo abajo, a mano del pulgar */}
       <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, padding: "12px 16px calc(12px + env(safe-area-inset-bottom))", backgroundColor: "rgba(255,255,255,0.96)", borderTop: "1px solid #E8E8E8", zIndex: 20 }}>
-        <button type="button" onClick={onGuardar} disabled={guardando || subiendo}
+        <button type="button" onClick={existente ? onSumarStock : onGuardar} disabled={guardando || subiendo}
           style={{ display: "block", width: "100%", maxWidth: "528px", margin: "0 auto", padding: "16px", backgroundColor: "#0A0A0A", color: "white", border: "none", fontSize: "15px", fontWeight: 600, letterSpacing: "0.04em", cursor: "pointer", opacity: guardando || subiendo ? 0.6 : 1 }}>
-          {guardando ? "Guardando…" : `Guardar${totalUnidades ? ` · ${totalUnidades} u.` : ""}`}
+          {guardando ? "Guardando…" : existente ? `Sumar stock${totalUnidades ? ` · ${totalUnidades > 0 ? "+" : ""}${totalUnidades} u.` : ""}` : `Guardar${totalUnidades ? ` · ${totalUnidades} u.` : ""}`}
         </button>
       </div>
     </div>

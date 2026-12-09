@@ -2,6 +2,34 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { refrescarTienda } from "@/lib/storeCache";
 
+// Buscador para la carga rapida: "¿ya esta cargado?" mientras escribis el nombre.
+export async function GET(request: Request) {
+  const q = (new URL(request.url).searchParams.get("q") || "").trim();
+  if (q.length < 3) return NextResponse.json({ products: [] });
+  const palabras = q.split(/\s+/).filter(Boolean).slice(0, 4);
+  const products = await prisma.product.findMany({
+    where: {
+      deletedAt: null,
+      AND: palabras.map((w) => ({
+        OR: [
+          { name: { contains: w, mode: "insensitive" as const } },
+          { brand: { name: { contains: w, mode: "insensitive" as const } } },
+        ],
+      })),
+    },
+    select: {
+      id: true, name: true, isActive: true, colorName: true,
+      brand: { select: { name: true } },
+      category: { select: { name: true } },
+      images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1, select: { url: true } },
+      variants: { orderBy: { sortOrder: "asc" }, select: { size: true, stock: true } },
+    },
+    orderBy: { updatedAt: "desc" },
+    take: 6,
+  });
+  return NextResponse.json({ products });
+}
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();

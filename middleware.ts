@@ -14,7 +14,7 @@ export async function middleware(request: NextRequest) {
 
   if (!token) {
     // Rutas de API: devolver 401 en vez de redirigir a una página HTML
-    if (pathname.startsWith("/api/admin")) {
+    if (pathname.startsWith("/api/admin") || pathname === "/api/upload") {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
     const loginUrl = new URL("/admin/login", request.url);
@@ -25,5 +25,6 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/api/admin/:path*"],
+  // /api/upload: solo lo usa el panel; sin login cualquiera podia subir a Cloudinary.
+  matcher: ["/admin/:path*", "/api/admin/:path*", "/api/upload"],
 };

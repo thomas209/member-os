@@ -62,6 +62,10 @@ export default function EditProductForm({ product, brands, categories, headerExt
       setError("Completa nombre, precio, marca y categoria");
       return;
     }
+    if (form.isActive && !(Number(form.price) > 0)) {
+      setError("Poné el precio antes de mostrarlo en la web");
+      return;
+    }
     setLoading(true);
     setError("");
     try {
