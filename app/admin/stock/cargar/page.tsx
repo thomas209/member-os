@@ -49,6 +49,7 @@ export default function CargarStockPage() {
   const [ok, setOk] = useState("");
   const [cargados, setCargados] = useState(0);
   const [ultimoId, setUltimoId] = useState<string | null>(null); // para "Imprimir etiquetas"
+  const [motivo, setMotivo] = useState(""); // obligatorio al restar stock
   const [parecidos, setParecidos] = useState<Existente[]>([]);
   const [existente, setExistente] = useState<Existente | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -140,16 +141,17 @@ export default function CargarStockPage() {
     setExistente(p); setParecidos([]); setStock({}); setExtraSizes([]); setError(""); setOk("");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
-  const salirDeExistente = () => { setExistente(null); setName(""); setStock({}); setExtraSizes([]); };
+  const salirDeExistente = () => { setExistente(null); setName(""); setStock({}); setExtraSizes([]); setMotivo(""); };
 
   const onSumarStock = async () => {
     if (!existente) return;
     setError(""); setOk("");
     const changes = Object.entries(stock).filter(([, d]) => d !== 0).map(([size, delta]) => ({ size, delta }));
     if (!changes.length) return setError("No cambiaste ningún talle");
+    if (changes.some((c) => c.delta < 0) && !motivo.trim()) return setError("Para restar stock poné el motivo");
     setGuardando(true);
     try {
-      const res = await fetch("/api/admin/stock/adjust", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productId: existente.id, changes }) });
+      const res = await fetch("/api/admin/stock/adjust", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productId: existente.id, changes, motivo: motivo.trim() }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Error al guardar");
       const neto = changes.reduce((a, c) => a + c.delta, 0);
@@ -342,6 +344,14 @@ export default function CargarStockPage() {
           <button type="button" onClick={agregarTalle} style={{ ...chip(false), padding: "0 18px" }}>Agregar</button>
         </div>
       </div>
+
+      {existente && Object.values(stock).some((d) => d < 0) && (
+        <div style={bloque}>
+          <label style={label}>¿Por qué restás stock? (obligatorio)</label>
+          <input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej: estaba mal contado, fallado, cambio" style={input} />
+          <p style={{ fontSize: "12px", color: "#737373", marginTop: "6px" }}>Queda registrado con tu nombre.</p>
+        </div>
+      )}
 
       {!existente && <>
       {/* PRECIO + WEB */}

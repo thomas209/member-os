@@ -83,6 +83,21 @@ export async function buildDailySummary(inicio: Date, fin: Date) {
     neto: netoMovimientos(s.cashMovements),
   }));
 
+  // Stock restado a mano en el dia (carga rapida), con quien y por que
+  const restasMovs = await prisma.stockMovement.findMany({
+    where: { createdAt: { gte: inicio, lt: fin }, type: "ADJUSTMENT", note: { startsWith: "Carga rapida" } },
+    select: { previousStock: true, newStock: true, note: true, variant: { select: { size: true, product: { select: { name: true } } } } },
+    orderBy: { createdAt: "asc" },
+    take: 30,
+  });
+  const restas = restasMovs
+    .filter((m) => m.newStock < m.previousStock)
+    .map((m) => ({
+      detalle: m.variant.product.name + " · talle " + m.variant.size + " (" + m.previousStock + " → " + m.newStock + ")",
+      // note: "Carga rapida desde el local · Nombre · motivo"
+      quienMotivo: (m.note || "").split(" · ").slice(1).join(" · "),
+    }));
+
   // Caja que quedo abierta (se olvidaron de cerrar)
   const abierta = await prisma.cashRegisterSession.findFirst({ where: { status: "OPEN" }, select: { openedAt: true } });
 
@@ -92,6 +107,7 @@ export async function buildDailySummary(inicio: Date, fin: Date) {
     topProductos,
     agotados: agotados.map((a) => a.product.name + " · talle " + a.size),
     cajas,
+    restas,
     cajaAbierta: !!abierta,
   };
 }

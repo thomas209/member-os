@@ -3,6 +3,7 @@ import ShippingEmail from "@/emails/ShippingEmail";
 import OrderConfirmationEmail from "@/emails/OrderConfirmationEmail";
 import LocalSaleEmail from "@/emails/LocalSaleEmail";
 import DailySummaryEmail from "@/emails/DailySummaryEmail";
+import StockAlertEmail from "@/emails/StockAlertEmail";
 import type { DailySummary } from "@/lib/dailySummary";
 import AbandonedCartEmail from "@/emails/AbandonedCartEmail";
 import TransferInstructionsEmail from "@/emails/TransferInstructionsEmail";
@@ -153,6 +154,21 @@ export async function sendLocalSaleEmail(params: {
     throw new Error("Error al enviar el comprobante");
   }
   return data;
+}
+
+// Aviso interno al instante: una vendedora resto stock de un producto existente.
+export async function sendStockAlertEmail(params: { to: string[]; quien: string; producto: string; cambios: { talle: string; antes: number; despues: number }[]; motivo: string; cuando: string; url: string }) {
+  const { to, ...props } = params;
+  const { error } = await resend.emails.send({
+    from: FROM_EMAIL,
+    to,
+    subject: "⚠ " + params.quien + " restó stock de " + params.producto,
+    react: StockAlertEmail(props),
+  });
+  if (error) {
+    console.error("Error enviando aviso de stock:", error);
+    throw new Error("Error al enviar el aviso de stock");
+  }
 }
 
 // Resumen diario interno (para los admins).

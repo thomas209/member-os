@@ -58,6 +58,13 @@ export default function DailySummaryEmail({ dia, r, panelUrl }: { dia: string; r
         </Panel>
       )}
 
+      {r.restas.length > 0 && (
+        <Panel style={{ margin: "0 0 12px 0", backgroundColor: "#FEF3C7" }}>
+          <Rotulo style={{ margin: "0 0 8px 0" }}>Stock restado a mano</Rotulo>
+          {r.restas.map((x, i) => <Fila key={i} label={x.detalle} value={x.quienMotivo} />)}
+        </Panel>
+      )}
+
       {r.agotados.length > 0 && (
         <Panel style={{ margin: "0 0 12px 0" }}>
           <Rotulo style={{ margin: "0 0 8px 0" }}>Se quedaron sin stock hoy</Rotulo>
