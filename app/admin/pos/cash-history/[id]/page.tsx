@@ -39,9 +39,17 @@ export default async function CashHistoryDetailPage({ params }: { params: Promis
     totalSales += amount;
     validOrderCount += 1;
   }
-  const expectedCash = openingAmount + totals.EFECTIVO;
+  // Cajas cerradas con la foto del cierre guardada: se muestra lo que se cerro
+  // (las viejas, sin foto, se recalculan como antes).
+  const foto = (session.closingTotals ?? null) as { EFECTIVO?: number; TARJETA?: number; TRANSFERENCIA?: number } | null;
+  if (foto) {
+    totals.EFECTIVO = Number(foto.EFECTIVO) || 0;
+    totals.TARJETA = Number(foto.TARJETA) || 0;
+    totals.TRANSFERENCIA = Number(foto.TRANSFERENCIA) || 0;
+  }
+  const expectedCash = session.expectedCash !== null ? Number(session.expectedCash) : openingAmount + totals.EFECTIVO;
   const counted = session.closingAmountCounted !== null ? Number(session.closingAmountCounted) : null;
-  const difference = counted !== null ? counted - expectedCash : null;
+  const difference = session.closingDifference !== null ? Number(session.closingDifference) : counted !== null ? counted - expectedCash : null;
 
   return (
     <div style={{ padding: "48px", maxWidth: "900px" }}>
@@ -58,7 +66,9 @@ export default async function CashHistoryDetailPage({ params }: { params: Promis
           {new Date(session.openedAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" })}
           {session.closedAt && (
             <>
-              {" · Cerrada a las "}
+              {" · Cerrada"}
+              {session.closedByName ? " por " + session.closedByName : ""}
+              {" a las "}
               {new Date(session.closedAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" })}
             </>
           )}

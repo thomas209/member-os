@@ -390,6 +390,13 @@ model CashRegisterSession {
   openedAt              DateTime  @default(now())
   closedAt              DateTime?
   closingAmountCounted  Decimal?  @db.Decimal(10, 2)
+  // Foto del cierre, guardada en el momento de cerrar (null en cajas viejas:
+  // ahi el historial lo recalcula como antes).
+  expectedCash          Decimal?  @db.Decimal(10, 2)
+  closingDifference     Decimal?  @db.Decimal(10, 2)
+  // {"EFECTIVO":..,"TARJETA":..,"TRANSFERENCIA":..,"orderCount":..}
+  closingTotals         Json?
+  closedByName          String?
   orders                Order[]
 
   @@index([status])

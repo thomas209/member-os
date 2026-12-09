@@ -32,25 +32,41 @@ export async function POST(request: NextRequest) {
       select: { paymentMethod: true, paymentSplit: true, total: true },
     });
 
-    let cashSales = 0;
+    const totals = { EFECTIVO: 0, TARJETA: 0, TRANSFERENCIA: 0 };
     for (const o of orders) {
-      cashSales += breakdown(o.paymentMethod, o.paymentSplit, Number(o.total)).EFECTIVO;
+      const b = breakdown(o.paymentMethod, o.paymentSplit, Number(o.total));
+      totals.EFECTIVO += b.EFECTIVO;
+      totals.TARJETA += b.TARJETA;
+      totals.TRANSFERENCIA += b.TRANSFERENCIA;
     }
 
-    const expectedCash = Number(session.openingAmount) + cashSales;
+    const expectedCash = Number(session.openingAmount) + totals.EFECTIVO;
     const difference = counted - expectedCash;
 
-    const updated = await prisma.cashRegisterSession.update({
-      where: { id: session.id },
+    const admin = await prisma.adminUser.findUnique({ where: { id: token.id as string }, select: { firstName: true, lastName: true } }).catch(() => null);
+    const closedByName = admin ? (admin.firstName + " " + admin.lastName).trim() : String(token.email || token.name || "");
+
+    // Se guarda la foto del cierre (esperado, diferencia, totales y quien cerro),
+    // asi el historial muestra exactamente lo que se cerro. updateMany con
+    // status OPEN: si se toca dos veces "Cerrar caja", el segundo no pisa nada.
+    const closed = await prisma.cashRegisterSession.updateMany({
+      where: { id: session.id, status: "OPEN" },
       data: {
         status: "CLOSED",
         closedAt: new Date(),
         closingAmountCounted: counted,
+        expectedCash,
+        closingDifference: difference,
+        closingTotals: { ...totals, orderCount: orders.length },
+        closedByName: closedByName || null,
       },
     });
+    if (closed.count === 0) {
+      return NextResponse.json({ error: "Esta caja ya estaba cerrada" }, { status: 400 });
+    }
 
     return NextResponse.json({
-      session: { id: updated.id },
+      session: { id: session.id },
       expectedCash,
       counted,
       difference,

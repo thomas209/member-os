@@ -19,9 +19,10 @@ export default async function CashHistoryPage() {
     const cashSales = validOrders
       .reduce((sum, o) => sum + breakdown(o.paymentMethod, o.paymentSplit, Number(o.total)).EFECTIVO, 0);
     const totalSales = validOrders.reduce((sum, o) => sum + Number(o.total), 0);
-    const expectedCash = Number(s.openingAmount) + cashSales;
+    // Cajas cerradas desde el 9/12/2026 tienen la foto del cierre guardada; las viejas se recalculan.
+    const expectedCash = s.expectedCash !== null ? Number(s.expectedCash) : Number(s.openingAmount) + cashSales;
     const counted = s.closingAmountCounted !== null ? Number(s.closingAmountCounted) : null;
-    const difference = counted !== null ? counted - expectedCash : null;
+    const difference = s.closingDifference !== null ? Number(s.closingDifference) : counted !== null ? counted - expectedCash : null;
 
     return {
       id: s.id,
