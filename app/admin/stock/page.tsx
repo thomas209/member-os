@@ -25,6 +25,7 @@ export default async function StockPage() {
       <div style={{marginBottom:"32px"}}>
         <h1 style={{fontSize:"24px",fontWeight:"700",letterSpacing:"-0.02em",marginBottom:"4px"}}>Stock</h1>
         <p style={{fontSize:"13px",color:"#737373"}}>Inventario actual y movimientos recientes</p>
+        <a href="/admin/stock/cargar" style={{display:"inline-block",marginTop:"16px",padding:"12px 18px",backgroundColor:"#0A0A0A",color:"white",fontSize:"13px",fontWeight:"600",textDecoration:"none"}}>📷 Cargar stock desde el celu</a>
       </div>
 
       {/* INVENTARIO */}

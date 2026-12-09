@@ -10,7 +10,7 @@ type Props = {
 
 // Redimensiona y comprime la imagen en el navegador antes de subirla,
 // para no superar el límite de tamaño de request de Vercel (~4.5MB).
-async function compressImage(file: File, maxDimension = 1600, quality = 0.85): Promise<File> {
+export async function compressImage(file: File, maxDimension = 1600, quality = 0.85): Promise<File> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     const objectUrl = URL.createObjectURL(file);

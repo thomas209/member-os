@@ -5,11 +5,17 @@ import { refrescarTienda } from "@/lib/storeCache";
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { name, slug, description, brandId, categoryId, gender, price, comparePrice, costPrice, colorName, colorHex, groupSlug, isFeatured, isEncargo, pickupLocation, variants, images } = body;
+    const { name, description, brandId, categoryId, gender, price, comparePrice, costPrice, colorName, colorHex, groupSlug, isFeatured, isEncargo, pickupLocation, variants, images } = body;
 
-    if (!name || !price || !brandId || !categoryId) {
+    // Carga rapida desde el local (/admin/stock/cargar): puede venir sin precio,
+    // pero entonces el producto queda oculto de la web hasta completarlo.
+    const isActive = body.isActive === false ? false : true;
+    if (!name || !brandId || !categoryId || (isActive && !price)) {
       return NextResponse.json({ error: "Faltan campos obligatorios" }, { status: 400 });
     }
+
+    // Sin slug (carga rapida): se arma con el nombre + un sufijo corto para que no choque.
+    const slug = body.slug || `${String(name).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}-${Math.random().toString(36).slice(2, 6)}`;
 
     const product = await prisma.product.create({
       data: {
@@ -19,7 +25,7 @@ export async function POST(request: Request) {
         brandId,
         categoryId,
         gender: gender || "UNISEX",
-        price,
+        price: price || 0,
         comparePrice: comparePrice || null,
         costPrice: costPrice || null,
         colorName: colorName || null,
@@ -28,7 +34,7 @@ export async function POST(request: Request) {
         isFeatured: isFeatured || false,
         isEncargo: isEncargo || false,
         pickupLocation: ["PINAMAR", "CABA", "AMBOS"].includes(pickupLocation) ? pickupLocation : "PINAMAR",
-        isActive: true,
+        isActive,
         variants: {
           create: variants?.map((v: any, i: number) => ({
             size: v.size,

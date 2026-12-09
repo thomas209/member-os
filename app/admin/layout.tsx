@@ -28,6 +28,7 @@ const groups: NavGroup[] = [
     { href: "/admin/brands", label: "Marcas", icon: "estrella" },
     { href: "/admin/categories", label: "Categorías", icon: "tablero" },
     { href: "/admin/stock", label: "Stock", icon: "caja" },
+    { href: "/admin/stock/cargar", label: "Cargar stock", icon: "caja" },
   ]},
   { title: "Punto de venta", links: [
     { href: "/admin/pos", label: "Escanear", icon: "qr" },
