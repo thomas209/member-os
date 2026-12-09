@@ -117,6 +117,10 @@ export default function PosPage() {
   const [lectorMode, setLectorMode] = useState(false);
   const [recibirCelu, setRecibirCelu] = useState(false);
   const [lectorMsg, setLectorMsg] = useState("");
+  // iPad: ultimo escaneo enviado (para talles y deshacer) y lo que tiene la caja de la compu
+  const [lectorLast, setLectorLast] = useState<{ variantId: string; name: string; size: string; stock: number; allVariants: { id: string; size: string; stock: number }[] } | null>(null);
+  const [cajaRemota, setCajaRemota] = useState<{ online: boolean; items: { name: string; size: string; qty: number; price: number }[]; total: number } | null>(null);
+  const cartRef = useRef<ScannedItem[]>([]);
   const remoteCursorRef = useRef(0);
   useEffect(() => {
     try {
@@ -349,6 +353,8 @@ export default function PosPage() {
         const data = await res.json();
         if (!res.ok) { setLectorMsg(""); setError(data.error || "No se pudo enviar a la caja"); return; }
         setLectorMsg("✓ Enviado a la caja: " + data.name + " · talle " + data.size);
+        setLectorLast({ variantId: data.variantId, name: data.name, size: data.size, stock: data.stock, allVariants: data.allVariants || [] });
+        refrescarCajaRemota();
         setScanFlash((n) => n + 1);
         try { navigator.vibrate?.(80); } catch {}
       } catch {
@@ -407,9 +413,14 @@ export default function PosPage() {
       try {
         const r = await fetch("/api/admin/pos/remote-scan?after=" + remoteCursorRef.current);
         const d = await r.json();
-        for (const sc of (d.scans || []) as { variantId: string; at: number }[]) {
+        for (const sc of (d.scans || []) as { variantId: string; at: number; action?: string }[]) {
           if (sc.at > remoteCursorRef.current) remoteCursorRef.current = sc.at;
-          await addVariantToCart(sc.variantId);
+          if (sc.action === "remove") {
+            // "Deshacer" o cambio de talle desde el iPad: saca una unidad
+            setCart((prev) => prev.flatMap((p) => (p.variantId !== sc.variantId ? [p] : p.qty > 1 ? [{ ...p, qty: p.qty - 1 }] : [])));
+          } else {
+            await addVariantToCart(sc.variantId);
+          }
         }
       } catch {}
     };
@@ -418,6 +429,79 @@ export default function PosPage() {
     return () => { cancelado = true; clearInterval(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recibirCelu, lectorMode, !!cashSession]);
+
+  // La compu: cuenta al servidor que esta escuchando y que tiene en el carrito (cada 10 s y cuando cambia).
+  cartRef.current = cart;
+  const enviarLatido = () => {
+    const c = cartRef.current;
+    fetch("/api/admin/pos/remote-scan", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items: c.map((i) => ({ name: i.name, size: i.size, qty: i.qty, price: i.price })), total: c.reduce((a, i) => a + i.price * i.qty, 0) }),
+    }).catch(() => {});
+  };
+  useEffect(() => {
+    if (!recibirCelu || lectorMode || !cashSession) return;
+    const t = setTimeout(enviarLatido, 400);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cart, recibirCelu, lectorMode, !!cashSession]);
+  useEffect(() => {
+    if (!recibirCelu || lectorMode || !cashSession) return;
+    const t = setInterval(() => { if (document.visibilityState === "visible") enviarLatido(); }, 10_000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recibirCelu, lectorMode, !!cashSession]);
+
+  // iPad: cada 3 s mira si la compu esta conectada y que tiene en el carrito
+  const refrescarCajaRemota = () => {
+    fetch("/api/admin/pos/remote-scan?estado=1").then((r) => r.json()).then((d) => setCajaRemota({ online: !!d.online, items: d.items || [], total: d.total || 0 })).catch(() => {});
+  };
+  useEffect(() => {
+    if (!lectorMode || !cashSession) { setCajaRemota(null); return; }
+    refrescarCajaRemota();
+    const t = setInterval(() => { if (document.visibilityState === "visible") refrescarCajaRemota(); }, 3000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lectorMode, !!cashSession]);
+
+  // iPad en modo lector: la pantalla no se apaga sola
+  useEffect(() => {
+    if (!lectorMode) return;
+    let lock: any = null;
+    const pedir = async () => {
+      try { lock = await (navigator as any).wakeLock?.request("screen"); } catch {}
+    };
+    pedir();
+    const alVolver = () => { if (document.visibilityState === "visible") pedir(); };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => { document.removeEventListener("visibilitychange", alVolver); try { lock?.release(); } catch {} };
+  }, [lectorMode]);
+
+  const enviarAccionLector = async (body: Record<string, string>, okMsg: string) => {
+    setError("");
+    try {
+      const res = await fetch("/api/admin/pos/remote-scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const data = await res.json();
+      if (!res.ok) { setError(data.error || "No se pudo"); return null; }
+      setLectorMsg(okMsg);
+      refrescarCajaRemota();
+      return data;
+    } catch {
+      setError("Error de conexión");
+      return null;
+    }
+  };
+  const deshacerUltimo = async () => {
+    if (!lectorLast) return;
+    const ok = await enviarAccionLector({ variantId: lectorLast.variantId, action: "remove" }, "↩ Se sacó de la caja: " + lectorLast.name + " · talle " + lectorLast.size);
+    if (ok) setLectorLast(null);
+  };
+  const cambiarTalleLector = async (v: { id: string; size: string; stock: number }) => {
+    if (!lectorLast || v.id === lectorLast.variantId) return;
+    const ok = await enviarAccionLector({ variantId: v.id, from: lectorLast.variantId, action: "swap" }, "✓ Cambiado a talle " + v.size + ": " + lectorLast.name);
+    if (ok) setLectorLast({ ...lectorLast, variantId: v.id, size: v.size, stock: v.stock });
+  };
 
   const toggleLector = () => {
     const v = !lectorMode;
@@ -774,9 +858,54 @@ export default function PosPage() {
           </div>
         )}
         {lectorMode && (
-          <div style={{ backgroundColor: "#0A0A0A", color: "white", borderRadius: "8px", padding: "12px 14px", marginBottom: "12px", fontSize: "13px" }}>
-            <b>Modo lector.</b> Lo que escanees acá aparece en el carrito de la compu, y se cobra ahí.
-            {lectorMsg && <div style={{ marginTop: "6px", fontSize: "14px", fontWeight: 600 }}>{lectorMsg}</div>}
+          <div style={{ marginBottom: "12px" }}>
+            <div style={{ backgroundColor: "#0A0A0A", color: "white", borderRadius: "8px", padding: "12px 14px", fontSize: "13px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: "8px", alignItems: "center" }}>
+                <span><b>Modo lector.</b> Lo que escanees acá aparece en la caja de la compu.</span>
+                <span style={{ whiteSpace: "nowrap", fontSize: "12px", fontWeight: 600, color: cajaRemota?.online ? "#4ADE80" : "#FBBF24" }}>
+                  {cajaRemota === null ? "…" : cajaRemota.online ? "● Caja conectada" : "⚠ La compu no está recibiendo"}
+                </span>
+              </div>
+              {cajaRemota && !cajaRemota.online && (
+                <div style={{ marginTop: "6px", fontSize: "12px", color: "#FDE68A" }}>En la compu, entrá a la caja y tocá “💻 Recibir del celu/iPad”.</div>
+              )}
+              {lectorMsg && <div style={{ marginTop: "8px", fontSize: "14px", fontWeight: 600 }}>{lectorMsg}</div>}
+            </div>
+
+            {lectorLast && (
+              <div style={{ backgroundColor: "white", border: "1px solid #E8E8E8", borderRadius: "8px", padding: "12px 14px", marginTop: "8px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                  <span style={{ fontSize: "14px", fontWeight: 600 }}>{lectorLast.name}</span>
+                  <button onClick={deshacerUltimo} style={{ padding: "8px 12px", fontSize: "12px", fontWeight: 600, border: "1px solid #FCA5A5", color: "#B91C1C", backgroundColor: "white", borderRadius: "8px", cursor: "pointer", whiteSpace: "nowrap" }}>↩ Deshacer</button>
+                </div>
+                <p style={{ fontSize: "12px", color: "#737373", margin: "4px 0 8px" }}>Talle {lectorLast.size} · {lectorLast.stock} en stock. Tocá otro talle para cambiarlo:</p>
+                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                  {lectorLast.allVariants.map((v) => (
+                    <button key={v.id} onClick={() => cambiarTalleLector(v)} disabled={v.stock <= 0 && v.id !== lectorLast.variantId}
+                      style={{ minWidth: "52px", padding: "8px 10px", borderRadius: "8px", fontSize: "13px", fontWeight: 600, cursor: v.stock > 0 ? "pointer" : "not-allowed",
+                        border: "1px solid " + (v.id === lectorLast.variantId ? "#0A0A0A" : "#E8E8E8"), backgroundColor: v.id === lectorLast.variantId ? "#0A0A0A" : "white",
+                        color: v.id === lectorLast.variantId ? "white" : v.stock > 0 ? "#0A0A0A" : "#D4D4D4" }}>
+                      {v.size}<div style={{ fontSize: "10px", fontWeight: 400 }}>{v.stock > 0 ? v.stock + " u." : "sin stock"}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {cajaRemota?.online && (
+              <div style={{ backgroundColor: "white", border: "1px solid #E8E8E8", borderRadius: "8px", padding: "12px 14px", marginTop: "8px" }}>
+                <p style={{ fontSize: "11px", fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "#737373", marginBottom: "6px" }}>
+                  En la caja · {cajaRemota.items.reduce((a, i) => a + i.qty, 0)} prendas · ${Math.round(cajaRemota.total).toLocaleString("es-AR")}
+                </p>
+                {cajaRemota.items.length === 0 && <p style={{ fontSize: "13px", color: "#A3A3A3" }}>Vacía</p>}
+                {cajaRemota.items.map((i, k) => (
+                  <div key={k} style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", padding: "3px 0" }}>
+                    <span>{i.qty > 1 ? i.qty + "× " : ""}{i.name} · {i.size}</span>
+                    <span style={{ color: "#737373" }}>${Math.round(i.price * i.qty).toLocaleString("es-AR")}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
         {lastSale && (
