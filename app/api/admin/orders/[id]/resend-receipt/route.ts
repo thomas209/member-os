@@ -1,7 +1,8 @@
 import { NextResponse, NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
-import { sendOrderConfirmationEmail, datosEntrega } from "@/lib/email";
+import { sendOrderConfirmationEmail, sendLocalSaleEmail, datosEntrega } from "@/lib/email";
+import { paymentLabel } from "@/lib/payment-split";
 
 // Reenvia el mail de comprobante de un pedido ya existente (online o POS).
 // Usa la misma plantilla que la confirmacion original — se usa cuando el
@@ -35,6 +36,31 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
 
     const baseUrl = process.env.NEXT_PUBLIC_URL || "http://localhost:3000";
+    const items = order.items.map((item) => ({
+      productName: item.productName,
+      productBrand: item.productBrand,
+      size: item.size,
+      quantity: item.quantity,
+      unitPrice: Number(item.unitPrice),
+      image: item.product.images[0]?.url ?? null,
+      isEncargo: item.isEncargo,
+    }));
+
+    // Venta del local: su propio mail (sin envio ni seguimiento).
+    if (order.channel === "POS") {
+      await sendLocalSaleEmail({
+        to: order.guestEmail,
+        firstName: order.guestFirstName || "",
+        orderNumber: order.orderNumber,
+        items,
+        subtotal: Number(order.subtotal),
+        discountAmount: Number(order.discountAmount),
+        total: Number(order.total),
+        pago: paymentLabel(order.paymentMethod || "EFECTIVO", order.paymentSplit),
+        receiptUrl: baseUrl + "/receipt/" + order.id,
+      });
+      return NextResponse.json({ ok: true });
+    }
 
     await sendOrderConfirmationEmail({
       to: order.guestEmail,

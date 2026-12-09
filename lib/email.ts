@@ -1,6 +1,7 @@
 import { Resend } from "resend";
 import ShippingEmail from "@/emails/ShippingEmail";
 import OrderConfirmationEmail from "@/emails/OrderConfirmationEmail";
+import LocalSaleEmail from "@/emails/LocalSaleEmail";
 import AbandonedCartEmail from "@/emails/AbandonedCartEmail";
 import TransferInstructionsEmail from "@/emails/TransferInstructionsEmail";
 import ProcessingEmail from "@/emails/ProcessingEmail";
@@ -122,6 +123,32 @@ export async function sendOrderConfirmationEmail(params: SendOrderConfirmationEm
     throw new Error("Error al enviar email de confirmacion");
   }
 
+  return data;
+}
+
+// Comprobante de una venta en el local (POS): mail propio, sin envio ni "lo estamos preparando".
+export async function sendLocalSaleEmail(params: {
+  to: string;
+  firstName: string;
+  orderNumber: number;
+  items: { productName: string; productBrand: string; size: string; quantity: number; unitPrice: number; image?: string | null; isEncargo?: boolean }[];
+  subtotal: number;
+  discountAmount: number;
+  total: number;
+  pago: string;
+  receiptUrl: string;
+}) {
+  const { to, ...props } = params;
+  const { data, error } = await resend.emails.send({
+    from: FROM_EMAIL,
+    to,
+    subject: "Tu comprobante de compra en Member Club — #" + String(params.orderNumber).padStart(4, "0"),
+    react: LocalSaleEmail(props),
+  });
+  if (error) {
+    console.error("Error enviando comprobante de venta en el local:", error);
+    throw new Error("Error al enviar el comprobante");
+  }
   return data;
 }
 

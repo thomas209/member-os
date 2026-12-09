@@ -3,9 +3,9 @@ import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
 import { refrescarTienda } from "@/lib/storeCache";
 import { upsertCustomerByEmail } from "@/lib/customerCrm";
-import { sendOrderConfirmationEmail } from "@/lib/email";
+import { sendLocalSaleEmail } from "@/lib/email";
 import { sendPosReceiptWhatsApp } from "@/lib/social/whatsappOrder";
-import { POS_METHODS, readSplit, type PaymentSplit } from "@/lib/payment-split";
+import { POS_METHODS, readSplit, paymentLabel, type PaymentSplit } from "@/lib/payment-split";
 
 // MIXTO = pago dividido (parte efectivo, parte tarjeta y/o transferencia)
 const PAYMENT_METHODS = ["EFECTIVO", "TARJETA", "TRANSFERENCIA", "MIXTO"];
@@ -251,7 +251,8 @@ export async function POST(request: NextRequest) {
 
         if (orderWithItems) {
           const baseUrl = process.env.NEXT_PUBLIC_URL || "http://localhost:3000";
-          await sendOrderConfirmationEmail({
+          // Mail propio de venta en el local (no el de la web: nada de envio ni "lo estamos preparando").
+          await sendLocalSaleEmail({
             to: customerEmail,
             firstName: guestFirstName || "",
             orderNumber: orderWithItems.orderNumber,
@@ -266,8 +267,8 @@ export async function POST(request: NextRequest) {
             })),
             subtotal: Number(orderWithItems.subtotal),
             discountAmount: Number(orderWithItems.discountAmount),
-            shippingCost: Number(orderWithItems.shippingCost),
             total: Number(orderWithItems.total),
+            pago: paymentLabel(orderWithItems.paymentMethod || "EFECTIVO", orderWithItems.paymentSplit),
             receiptUrl: baseUrl + "/receipt/" + orderWithItems.id,
           });
           mailSent = true;
