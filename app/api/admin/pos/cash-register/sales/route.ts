@@ -36,6 +36,7 @@ export async function GET(request: Request) {
         discountAmount: Number(o.discountAmount),
         itemCount: o.items.reduce((sum, i) => sum + i.quantity, 0),
         status: o.status,
+        sellerName: o.sellerName,
       })),
     });
   } catch (error) {

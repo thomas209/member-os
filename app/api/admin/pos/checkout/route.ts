@@ -198,6 +198,7 @@ export async function POST(request: NextRequest) {
           paymentMethod,
           paymentSplit,
           paymentId: idemKey ?? undefined,
+          sellerName: token.name ? String(token.name) : null,
           cashRegisterSessionId: cashSession.id,
           couponId: coupon?.id,
           couponCode: coupon?.code,

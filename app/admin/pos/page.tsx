@@ -76,7 +76,15 @@ export default function PosPage() {
   const [openCashError, setOpenCashError] = useState("");
 
   const [showCloseModal, setShowCloseModal] = useState(false);
-  const [closeSummary, setCloseSummary] = useState<{ totals: Record<string, number>; expectedCash: number; orderCount: number } | null>(null);
+  const [closeSummary, setCloseSummary] = useState<{ totals: Record<string, number>; expectedCash: number; orderCount: number; movementsNet?: { retiros: number; gastos: number; ingresos: number } } | null>(null);
+  // Retiros / gastos / ingresos de efectivo
+  const [showMovModal, setShowMovModal] = useState(false);
+  const [movType, setMovType] = useState<"RETIRO" | "GASTO" | "INGRESO">("RETIRO");
+  const [movAmount, setMovAmount] = useState("");
+  const [movNote, setMovNote] = useState("");
+  const [movError, setMovError] = useState("");
+  const [movSaving, setMovSaving] = useState(false);
+  const [movOk, setMovOk] = useState("");
   const [closingCountInput, setClosingCountInput] = useState("");
   const [closingCash, setClosingCash] = useState(false);
   const [closeResult, setCloseResult] = useState<{ expectedCash: number; counted: number; difference: number } | null>(null);
@@ -138,7 +146,7 @@ export default function PosPage() {
   // --- Historial de ventas del turno ---
   const [showSalesModal, setShowSalesModal] = useState(false);
   const [salesList, setSalesList] = useState<
-    { id: string; orderNumber: number; createdAt: string; paymentMethod: string | null; paymentLabel?: string; total: number; itemCount: number; status: string }[] | null
+    { id: string; orderNumber: number; createdAt: string; paymentMethod: string | null; paymentLabel?: string; total: number; itemCount: number; status: string; sellerName?: string | null }[] | null
   >(null);
   const [loadingSales, setLoadingSales] = useState(false);
 
@@ -246,8 +254,32 @@ export default function PosPage() {
     setCloseError("");
     const data = await fetchCashSession();
     if (data?.session) {
-      setCloseSummary({ totals: data.totals, expectedCash: data.expectedCash, orderCount: data.orderCount });
+      setCloseSummary({ totals: data.totals, expectedCash: data.expectedCash, orderCount: data.orderCount, movementsNet: data.movementsNet });
     }
+  };
+
+  const saveMovement = async () => {
+    if (movSaving) return;
+    setMovError("");
+    const amount = Number(movAmount);
+    if (!(amount > 0)) return setMovError("Poné el monto");
+    if (!movNote.trim()) return setMovError("Poné el motivo");
+    setMovSaving(true);
+    try {
+      const res = await fetch("/api/admin/pos/cash-register/movement", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: movType, amount, note: movNote.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setMovError(data.error || "No se pudo registrar"); setMovSaving(false); return; }
+      setMovOk((movType === "INGRESO" ? "Ingreso" : movType === "GASTO" ? "Gasto" : "Retiro") + " de $" + amount.toLocaleString("es-AR") + " registrado");
+      setShowMovModal(false);
+      setMovAmount(""); setMovNote("");
+    } catch {
+      setMovError("Error de conexión");
+    }
+    setMovSaving(false);
   };
 
   const closeCashRegister = async () => {
@@ -623,6 +655,12 @@ export default function PosPage() {
                 Ventas de hoy
               </button>
               <button
+                onClick={() => { setMovError(""); setMovOk(""); setShowMovModal(true); }}
+                style={{ padding: "8px 14px", fontSize: "12px", fontWeight: "600", backgroundColor: "white", color: "#0A0A0A", border: "1px solid #E8E8E8", borderRadius: "8px", cursor: "pointer" }}
+              >
+                Retiro / gasto
+              </button>
+              <button
                 onClick={openCloseModal}
                 style={{ padding: "8px 14px", fontSize: "12px", fontWeight: "600", backgroundColor: "white", color: "#0A0A0A", border: "1px solid #E8E8E8", borderRadius: "8px", cursor: "pointer" }}
               >
@@ -639,6 +677,12 @@ export default function PosPage() {
           )}
         </div>
 
+        {movOk && (
+          <div style={{ backgroundColor: "#F4F4F4", border: "1px solid #E8E8E8", borderRadius: "8px", padding: "10px 14px", marginBottom: "12px", display: "flex", justifyContent: "space-between", fontSize: "13px" }}>
+            <span>✓ {movOk}</span>
+            <button onClick={() => setMovOk("")} style={{ background: "none", border: "none", cursor: "pointer", fontSize: "16px" }}>×</button>
+          </div>
+        )}
         {lastSale && (
           <div style={{ backgroundColor: "#DCFCE7", border: "1px solid #16A34A", borderRadius: "8px", padding: "12px 16px", marginBottom: "16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px" }}>
             <p style={{ fontSize: "13px", color: "#16A34A", fontWeight: "600" }}>
@@ -1228,6 +1272,40 @@ export default function PosPage() {
         </div>
       )}
 
+      {/* MODAL DE RETIRO / GASTO / INGRESO */}
+      {showMovModal && (
+        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, padding: "16px" }}>
+          <div style={{ backgroundColor: "white", borderRadius: "12px", padding: "24px", width: "100%", maxWidth: "380px", maxHeight: "calc(100dvh - 32px)", overflowY: "auto" }}>
+            <h2 style={{ fontSize: "18px", fontWeight: "700", marginBottom: "4px" }}>Movimiento de efectivo</h2>
+            <p style={{ fontSize: "13px", color: "#737373", marginBottom: "16px" }}>Se descuenta (o suma) del efectivo esperado al cerrar la caja.</p>
+            <div style={{ display: "flex", gap: "6px", marginBottom: "14px" }}>
+              {(["RETIRO", "GASTO", "INGRESO"] as const).map((t) => (
+                <button key={t} onClick={() => setMovType(t)}
+                  style={{ flex: 1, padding: "10px", fontSize: "13px", fontWeight: 600, borderRadius: "8px", cursor: "pointer", border: "1px solid " + (movType === t ? "#0A0A0A" : "#E8E8E8"), backgroundColor: movType === t ? "#0A0A0A" : "white", color: movType === t ? "white" : "#0A0A0A" }}>
+                  {t === "RETIRO" ? "Retiro" : t === "GASTO" ? "Gasto" : "Ingreso"}
+                </button>
+              ))}
+            </div>
+            <label style={{ fontSize: "11px", color: "#A3A3A3", textTransform: "uppercase", letterSpacing: "0.06em" }}>Monto</label>
+            <input type="number" inputMode="decimal" value={movAmount} onChange={(e) => setMovAmount(e.target.value)} placeholder="$"
+              style={{ width: "100%", padding: "12px", fontSize: "16px", border: "1px solid #E8E8E8", borderRadius: "8px", margin: "6px 0 12px", boxSizing: "border-box" }} />
+            <label style={{ fontSize: "11px", color: "#A3A3A3", textTransform: "uppercase", letterSpacing: "0.06em" }}>Motivo</label>
+            <input value={movNote} onChange={(e) => setMovNote(e.target.value)}
+              placeholder={movType === "GASTO" ? "Ej: bolsas, limpieza, delivery" : movType === "INGRESO" ? "Ej: cambio que trajo Tommy" : "Ej: retiro de Tommy, depósito"}
+              style={{ width: "100%", padding: "12px", fontSize: "15px", border: "1px solid #E8E8E8", borderRadius: "8px", margin: "6px 0 12px", boxSizing: "border-box" }} />
+            {movError && <p style={{ color: "#DC2626", fontSize: "13px", marginBottom: "12px" }}>{movError}</p>}
+            <div style={{ display: "flex", gap: "8px" }}>
+              <button onClick={() => setShowMovModal(false)} disabled={movSaving}
+                style={{ flex: 1, padding: "12px", fontSize: "13px", fontWeight: "600", backgroundColor: "white", color: "#737373", border: "1px solid #E8E8E8", borderRadius: "8px", cursor: "pointer" }}>Cancelar</button>
+              <button onClick={saveMovement} disabled={movSaving}
+                style={{ flex: 2, padding: "12px", fontSize: "13px", fontWeight: "700", backgroundColor: "#0A0A0A", color: "white", border: "none", borderRadius: "8px", cursor: "pointer", opacity: movSaving ? 0.6 : 1 }}>
+                {movSaving ? "Guardando…" : "Registrar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* MODAL DE CIERRE DE CAJA */}
       {showCloseModal && (
         <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, padding: "16px" }}>
@@ -1247,6 +1325,18 @@ export default function PosPage() {
                         <span style={{ fontWeight: "600" }}>${(closeSummary.totals[m] || 0).toLocaleString("es-AR")}</span>
                       </div>
                     ))}
+                    {closeSummary.movementsNet && closeSummary.movementsNet.retiros + closeSummary.movementsNet.gastos > 0 && (
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", marginTop: "6px", color: "#DC2626" }}>
+                        <span>Retiros y gastos</span>
+                        <span style={{ fontWeight: "600" }}>-${(closeSummary.movementsNet.retiros + closeSummary.movementsNet.gastos).toLocaleString("es-AR")}</span>
+                      </div>
+                    )}
+                    {closeSummary.movementsNet && closeSummary.movementsNet.ingresos > 0 && (
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", marginTop: "2px" }}>
+                        <span>Ingresos de efectivo</span>
+                        <span style={{ fontWeight: "600" }}>+${closeSummary.movementsNet.ingresos.toLocaleString("es-AR")}</span>
+                      </div>
+                    )}
                     <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", marginTop: "8px", paddingTop: "8px", borderTop: "1px solid #E8E8E8", fontWeight: "700" }}>
                       <span>Efectivo esperado en caja</span>
                       <span>${closeSummary.expectedCash.toLocaleString("es-AR")}</span>
@@ -1339,7 +1429,7 @@ export default function PosPage() {
                           {voided && <span style={{ marginLeft: "8px", fontSize: "10px", fontWeight: "700", color: "#DC2626", textDecoration: "none" }}>ANULADA</span>}
                         </p>
                         <p style={{ fontSize: "11px", color: "#737373" }}>
-                          {new Date(s.createdAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" })} · {s.paymentLabel || PAYMENT_LABELS[(s.paymentMethod as PaymentMethod) || "EFECTIVO"] || s.paymentMethod}
+                          {new Date(s.createdAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" })} · {s.paymentLabel || PAYMENT_LABELS[(s.paymentMethod as PaymentMethod) || "EFECTIVO"] || s.paymentMethod}{s.sellerName ? " · " + s.sellerName.split(" ")[0] : ""}
                         </p>
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>

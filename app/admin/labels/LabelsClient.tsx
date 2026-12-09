@@ -4,8 +4,8 @@ import { useState } from "react";
 type Variant = { id: string; size: string; stock: number; qrDataUrl: string };
 type Product = { id: string; name: string; brand: string; price: number; image: string | null; variants: Variant[] };
 
-export default function LabelsClient({ products }: { products: Product[] }) {
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+export default function LabelsClient({ products, preselect = [] }: { products: Product[]; preselect?: string[] }) {
+  const [selected, setSelected] = useState<Set<string>>(new Set(preselect));
 
   const toggle = (variantId: string) => {
     const next = new Set(selected);

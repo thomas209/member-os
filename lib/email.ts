@@ -2,6 +2,8 @@ import { Resend } from "resend";
 import ShippingEmail from "@/emails/ShippingEmail";
 import OrderConfirmationEmail from "@/emails/OrderConfirmationEmail";
 import LocalSaleEmail from "@/emails/LocalSaleEmail";
+import DailySummaryEmail from "@/emails/DailySummaryEmail";
+import type { DailySummary } from "@/lib/dailySummary";
 import AbandonedCartEmail from "@/emails/AbandonedCartEmail";
 import TransferInstructionsEmail from "@/emails/TransferInstructionsEmail";
 import ProcessingEmail from "@/emails/ProcessingEmail";
@@ -149,6 +151,21 @@ export async function sendLocalSaleEmail(params: {
   if (error) {
     console.error("Error enviando comprobante de venta en el local:", error);
     throw new Error("Error al enviar el comprobante");
+  }
+  return data;
+}
+
+// Resumen diario interno (para los admins).
+export async function sendDailySummaryEmail(params: { to: string[]; dia: string; r: DailySummary; panelUrl: string }) {
+  const { data, error } = await resend.emails.send({
+    from: FROM_EMAIL,
+    to: params.to,
+    subject: "Resumen del " + params.dia + " · $" + Math.round(params.r.total).toLocaleString("es-AR") + " (" + params.r.ventas + " ventas)",
+    react: DailySummaryEmail({ dia: params.dia, r: params.r, panelUrl: params.panelUrl }),
+  });
+  if (error) {
+    console.error("Error enviando resumen diario:", error);
+    throw new Error("Error al enviar el resumen diario");
   }
   return data;
 }

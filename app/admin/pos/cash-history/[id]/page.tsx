@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import { breakdown, paymentLabel } from "@/lib/payment-split";
+import { netoMovimientos, CASH_MOVEMENT_LABELS } from "@/lib/cashMovements";
 
 const PAYMENT_LABELS: Record<string, string> = {
   EFECTIVO: "Efectivo",
@@ -16,6 +17,7 @@ export default async function CashHistoryDetailPage({ params }: { params: Promis
     where: { id },
     include: {
       openedBy: { select: { firstName: true, lastName: true } },
+      cashMovements: { orderBy: { createdAt: "asc" } },
       orders: {
         orderBy: { createdAt: "desc" },
         include: { items: { select: { quantity: true } } },
@@ -47,7 +49,8 @@ export default async function CashHistoryDetailPage({ params }: { params: Promis
     totals.TARJETA = Number(foto.TARJETA) || 0;
     totals.TRANSFERENCIA = Number(foto.TRANSFERENCIA) || 0;
   }
-  const expectedCash = session.expectedCash !== null ? Number(session.expectedCash) : openingAmount + totals.EFECTIVO;
+  const mov = netoMovimientos(session.cashMovements);
+  const expectedCash = session.expectedCash !== null ? Number(session.expectedCash) : openingAmount + totals.EFECTIVO + mov.neto;
   const counted = session.closingAmountCounted !== null ? Number(session.closingAmountCounted) : null;
   const difference = session.closingDifference !== null ? Number(session.closingDifference) : counted !== null ? counted - expectedCash : null;
 
@@ -100,6 +103,18 @@ export default async function CashHistoryDetailPage({ params }: { params: Promis
             <span>Ventas en efectivo</span>
             <span style={{ fontWeight: "600" }}>${totals.EFECTIVO.toLocaleString("es-AR")}</span>
           </div>
+          {mov.ingresos > 0 && (
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", marginBottom: "6px" }}>
+              <span>Ingresos</span>
+              <span style={{ fontWeight: "600" }}>+${mov.ingresos.toLocaleString("es-AR")}</span>
+            </div>
+          )}
+          {mov.retiros + mov.gastos > 0 && (
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", marginBottom: "6px" }}>
+              <span>Retiros y gastos</span>
+              <span style={{ fontWeight: "600", color: "#DC2626" }}>-${(mov.retiros + mov.gastos).toLocaleString("es-AR")}</span>
+            </div>
+          )}
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", marginBottom: "6px" }}>
             <span>Efectivo esperado</span>
             <span style={{ fontWeight: "600" }}>${expectedCash.toLocaleString("es-AR")}</span>
@@ -123,6 +138,28 @@ export default async function CashHistoryDetailPage({ params }: { params: Promis
         </div>
       </div>
 
+      {session.cashMovements.length > 0 && (
+        <>
+          <h2 style={{ fontSize: "13px", fontWeight: "600", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: "16px", color: "#737373" }}>Retiros, gastos e ingresos</h2>
+          <div style={{ backgroundColor: "white", border: "1px solid #E8E8E8", marginBottom: "32px" }}>
+            {session.cashMovements.map((m) => (
+              <div key={m.id} style={{ display: "flex", justifyContent: "space-between", gap: "12px", padding: "12px 16px", borderBottom: "1px solid #F4F4F4", fontSize: "13px" }}>
+                <span>
+                  <b>{CASH_MOVEMENT_LABELS[m.type] || m.type}</b> · {m.note}
+                  <span style={{ color: "#737373" }}>
+                    {" · "}{new Date(m.createdAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" })}
+                    {m.createdByName ? " · " + m.createdByName.split(" ")[0] : ""}
+                  </span>
+                </span>
+                <span style={{ fontWeight: 600, color: m.type === "INGRESO" ? "#16A34A" : "#DC2626", whiteSpace: "nowrap" }}>
+                  {m.type === "INGRESO" ? "+" : "-"}${Number(m.amount).toLocaleString("es-AR")}
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
       <h2 style={{ fontSize: "13px", fontWeight: "600", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: "16px", color: "#737373" }}>Ventas del turno</h2>
       <div style={{ backgroundColor: "white", border: "1px solid #E8E8E8" }}>
         {session.orders.map((o) => {
@@ -135,7 +172,7 @@ export default async function CashHistoryDetailPage({ params }: { params: Promis
                   {voided && <span style={{ marginLeft: "8px", fontSize: "10px", fontWeight: "700", color: "#DC2626", textDecoration: "none" }}>ANULADA</span>}
                 </p>
                 <p style={{ fontSize: "11px", color: "#737373" }}>
-                  {new Date(o.createdAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" })} · {paymentLabel(o.paymentMethod || "EFECTIVO", o.paymentSplit)}
+                  {new Date(o.createdAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" })} · {paymentLabel(o.paymentMethod || "EFECTIVO", o.paymentSplit)}{o.sellerName ? " · " + o.sellerName.split(" ")[0] : ""}
                 </p>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>

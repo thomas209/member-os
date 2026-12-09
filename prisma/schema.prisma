@@ -280,6 +280,8 @@ model Order {
   paymentSplit          Json?
   cashRegisterSessionId String?
   cashRegisterSession   CashRegisterSession? @relation(fields: [cashRegisterSessionId], references: [id])
+  // Ventas del local: nombre de quien cobro (usuario logueado en el POS).
+  sellerName            String?
 
   shippingMethod String?
   trackingNumber String?
@@ -344,6 +346,8 @@ enum AdminRole {
   SUPER_ADMIN
   ADMIN
   OPERATOR
+  // Vendedora del local: solo entra a la caja (POS). Ver middleware.ts.
+  VENDEDOR
 }
 
 enum Gender {
@@ -398,8 +402,24 @@ model CashRegisterSession {
   closingTotals         Json?
   closedByName          String?
   orders                Order[]
+  cashMovements         CashMovement[]
 
   @@index([status])
+}
+
+// Retiros, gastos e ingresos de efectivo durante una caja abierta.
+// Ajustan el efectivo esperado del cierre: RETIRO y GASTO restan, INGRESO suma.
+model CashMovement {
+  id            String              @id @default(cuid())
+  sessionId     String
+  session       CashRegisterSession @relation(fields: [sessionId], references: [id])
+  type          String              // "RETIRO" | "GASTO" | "INGRESO"
+  amount        Decimal             @db.Decimal(10, 2)
+  note          String
+  createdByName String?
+  createdAt     DateTime            @default(now())
+
+  @@index([sessionId])
 }
 
 // ============================================================

@@ -2,6 +2,7 @@ import { NextResponse, NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
 import { breakdown } from "@/lib/payment-split";
+import { netoMovimientos } from "@/lib/cashMovements";
 
 // Cierra la sesion de caja abierta: compara el efectivo contado a mano
 // contra lo esperado (apertura + ventas en efectivo de la sesion).
@@ -40,7 +41,9 @@ export async function POST(request: NextRequest) {
       totals.TRANSFERENCIA += b.TRANSFERENCIA;
     }
 
-    const expectedCash = Number(session.openingAmount) + totals.EFECTIVO;
+    const movements = await prisma.cashMovement.findMany({ where: { sessionId: session.id } });
+    const mov = netoMovimientos(movements);
+    const expectedCash = Number(session.openingAmount) + totals.EFECTIVO + mov.neto;
     const difference = counted - expectedCash;
 
     const admin = await prisma.adminUser.findUnique({ where: { id: token.id as string }, select: { firstName: true, lastName: true } }).catch(() => null);
@@ -57,7 +60,7 @@ export async function POST(request: NextRequest) {
         closingAmountCounted: counted,
         expectedCash,
         closingDifference: difference,
-        closingTotals: { ...totals, orderCount: orders.length },
+        closingTotals: { ...totals, orderCount: orders.length, retiros: mov.retiros, gastos: mov.gastos, ingresos: mov.ingresos },
         closedByName: closedByName || null,
       },
     });

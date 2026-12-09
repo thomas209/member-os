@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { breakdown } from "@/lib/payment-split";
+import { netoMovimientos } from "@/lib/cashMovements";
 
 // Devuelve la sesion de caja abierta (si hay una) junto con los totales
 // vendidos en esa sesion, desglosados por metodo de pago.
@@ -31,7 +32,11 @@ export async function GET() {
     }
     const orderCount = orders.length;
 
-    const expectedCash = Number(session.openingAmount) + totals.EFECTIVO;
+    // Retiros / gastos / ingresos de efectivo de esta caja
+    const movements = await prisma.cashMovement.findMany({ where: { sessionId: session.id }, orderBy: { createdAt: "asc" } });
+    const mov = netoMovimientos(movements);
+
+    const expectedCash = Number(session.openingAmount) + totals.EFECTIVO + mov.neto;
 
     return NextResponse.json({
       session: {
@@ -43,6 +48,8 @@ export async function GET() {
       totals,
       orderCount,
       expectedCash,
+      movements: movements.map((m) => ({ id: m.id, type: m.type, amount: Number(m.amount), note: m.note, createdByName: m.createdByName, createdAt: m.createdAt })),
+      movementsNet: mov,
     });
   } catch (error) {
     console.error("Error obteniendo caja:", error);

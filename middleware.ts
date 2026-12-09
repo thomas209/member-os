@@ -21,7 +21,24 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  // Vendedoras: solo la caja (POS) y sus comprobantes. Nada de pedidos, clientes,
+  // productos, costos, cierres viejos ni configuracion.
+  if (token.role === "VENDEDOR" && !permitidoVendedora(pathname)) {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json({ error: "Tu usuario solo tiene acceso a la caja" }, { status: 403 });
+    }
+    return NextResponse.redirect(new URL("/admin/pos", request.url));
+  }
+
   return NextResponse.next();
+}
+
+function permitidoVendedora(pathname: string) {
+  if (pathname === "/admin/pos") return true;
+  if (pathname.startsWith("/admin/pos/receipt/")) return true;
+  if (pathname.startsWith("/api/admin/pos/")) return true;
+  if (pathname === "/api/admin/me") return true;
+  return false;
 }
 
 export const config = {

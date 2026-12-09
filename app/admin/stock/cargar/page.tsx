@@ -48,6 +48,7 @@ export default function CargarStockPage() {
   const [error, setError] = useState("");
   const [ok, setOk] = useState("");
   const [cargados, setCargados] = useState(0);
+  const [ultimoId, setUltimoId] = useState<string | null>(null); // para "Imprimir etiquetas"
   const [parecidos, setParecidos] = useState<Existente[]>([]);
   const [existente, setExistente] = useState<Existente | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -153,6 +154,7 @@ export default function CargarStockPage() {
       if (!res.ok) throw new Error(data.error || "Error al guardar");
       const neto = changes.reduce((a, c) => a + c.delta, 0);
       setOk(`✓ ${existente.name} · ${neto >= 0 ? "+" : ""}${neto} u.`);
+      setUltimoId(existente.id);
       setCargados(n => n + 1);
       salirDeExistente();
     } catch (err: any) {
@@ -188,6 +190,7 @@ export default function CargarStockPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Error al guardar");
       setOk(`✓ ${name.trim()} · ${totalUnidades} u. · ${tienePrecio && enWeb ? "en la web" : "solo local"}`);
+      setUltimoId(data.product?.id ?? null);
       setCargados(n => n + 1);
       // Se mantienen marca y categoria para cargar el siguiente rapido.
       setFotos([]); setName(""); setStock({}); setExtraSizes([]); setPrice(""); setEnWeb(false);
@@ -213,7 +216,16 @@ export default function CargarStockPage() {
         {cargados > 0 && <span style={{ fontSize: "12px", color: "#737373" }}>{cargados} cargado{cargados === 1 ? "" : "s"}</span>}
       </div>
 
-      {ok && <div style={{ backgroundColor: "#DCFCE7", color: "#166534", padding: "12px 14px", fontSize: "14px", marginBottom: "20px" }}>{ok}</div>}
+      {ok && (
+        <div style={{ backgroundColor: "#DCFCE7", color: "#166534", padding: "12px 14px", fontSize: "14px", marginBottom: "20px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px" }}>
+          <span>{ok}</span>
+          {ultimoId && (
+            <a href={"/admin/labels?producto=" + ultimoId} target="_blank" rel="noopener noreferrer" style={{ color: "#166534", fontWeight: 700, whiteSpace: "nowrap" }}>
+              🏷 Imprimir etiquetas
+            </a>
+          )}
+        </div>
+      )}
 
       {existente && (
         <div style={{ ...bloque, display: "flex", gap: "12px", alignItems: "center", padding: "12px", border: "1px solid #0A0A0A", backgroundColor: "white" }}>

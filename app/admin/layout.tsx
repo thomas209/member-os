@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import { signOut } from "next-auth/react";
 import AdminIcon from "@/components/admin/AdminIcon";
 
 type NavLink = { href: string; label: string; icon: string };
@@ -35,6 +36,14 @@ const groups: NavGroup[] = [
     { href: "/admin/labels", label: "Etiquetas", icon: "impresora" },
     { href: "/admin/pos/cash-history", label: "Cierres de caja", icon: "dinero" },
   ]},
+  { title: "Ajustes", links: [
+    { href: "/admin/usuarios", label: "Usuarios", icon: "gente" },
+  ]},
+];
+
+// Vendedoras: solo la caja (el middleware bloquea el resto igual).
+const vendedoraGroups: NavGroup[] = [
+  { title: "Punto de venta", links: [{ href: "/admin/pos", label: "Caja", icon: "qr" }] },
 ];
 
 const allLinks = groups.flatMap((g) => g.links);
@@ -53,6 +62,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname() || "";
   const active = activeHref(pathname);
   const tabsRef = useRef<HTMLDivElement>(null);
+  const [role, setRole] = useState<string | null>(null);
+  const [userName, setUserName] = useState("");
+
+  useEffect(() => {
+    fetch("/api/admin/me").then((r) => (r.ok ? r.json() : null)).then((d) => { setRole(d?.role ?? null); setUserName(d?.name || ""); }).catch(() => {});
+  }, []);
+  // Cambiar de usuario en la compu del local (ej. Agostina -> Mia).
+  const salir = () => signOut({ callbackUrl: "/admin/login" });
+  const visibleGroups = role === "VENDEDOR" ? vendedoraGroups : groups;
+  const visibleLinks = visibleGroups.flatMap((g) => g.links);
 
   // En el celu, la pestaña activa queda a la vista en la barra deslizable.
   useEffect(() => {
@@ -72,10 +91,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <span className="adm-kicker">Member OS</span>
             <b>Backoffice</b>
           </div>
-          <Link href="/" className="adm-store"><AdminIcon name="tienda" size={16} />Tienda</Link>
+          <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+            {role !== "VENDEDOR" && <Link href="/" className="adm-store"><AdminIcon name="tienda" size={16} />Tienda</Link>}
+            <button onClick={salir} className="adm-store" style={{ background: "none", cursor: "pointer" }}>{userName ? userName.split(" ")[0] + " · " : ""}Salir</button>
+          </div>
         </div>
         <div className="adm-tabs" ref={tabsRef}>
-          {allLinks.map((l) => (
+          {visibleLinks.map((l) => (
             <a key={l.href} href={l.href} className={l.href === active ? "on" : ""}>
               <AdminIcon name={l.icon} size={16} />{l.label}
             </a>
@@ -90,7 +112,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <b>Backoffice</b>
         </div>
         <nav>
-          {groups.map((g) => (
+          {visibleGroups.map((g) => (
             <div key={g.title} className="adm-group">
               <p className="adm-group-title">{g.title}</p>
               {g.links.map((l) => (
@@ -101,7 +123,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
           ))}
         </nav>
-        <Link href="/" className="adm-side-store"><AdminIcon name="tienda" size={16} />Ver tienda</Link>
+        {role !== "VENDEDOR" && <Link href="/" className="adm-side-store"><AdminIcon name="tienda" size={16} />Ver tienda</Link>}
+        <button onClick={salir} className="adm-side-store" style={{ background: "none", border: "none", borderTop: "1px solid #262626", width: "100%", cursor: "pointer", textAlign: "left" }}>
+          {userName ? userName + " · " : ""}Cerrar sesión
+        </button>
       </aside>
 
       <main className="adm-main">{children}</main>
