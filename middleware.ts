@@ -23,7 +23,7 @@ export async function middleware(request: NextRequest) {
 
   // Vendedoras: solo la caja (POS) y sus comprobantes. Nada de pedidos, clientes,
   // productos, costos, cierres viejos ni configuracion.
-  if (token.role === "VENDEDOR" && !permitidoVendedora(pathname)) {
+  if (token.role === "VENDEDOR" && !permitidoVendedora(pathname, request.method)) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Tu usuario solo tiene acceso a la caja" }, { status: 403 });
     }
@@ -33,11 +33,22 @@ export async function middleware(request: NextRequest) {
   return NextResponse.next();
 }
 
-function permitidoVendedora(pathname: string) {
+// Vendedoras: caja + cargar productos/stock desde el local + etiquetas.
+function permitidoVendedora(pathname: string, method: string) {
+  // Caja
   if (pathname === "/admin/pos") return true;
   if (pathname.startsWith("/admin/pos/receipt/")) return true;
   if (pathname.startsWith("/api/admin/pos/")) return true;
   if (pathname === "/api/admin/me") return true;
+  // Cargar stock (productos nuevos con foto, o sumar stock a uno que ya existe)
+  if (pathname === "/admin/stock/cargar") return true;
+  if (pathname === "/api/upload" && method === "POST") return true;
+  if (pathname === "/api/admin/products" && (method === "GET" || method === "POST")) return true;
+  if (pathname === "/api/admin/stock/adjust" && method === "POST") return true;
+  if (pathname === "/api/admin/brands" && (method === "GET" || method === "POST")) return true;
+  if (pathname === "/api/admin/categories" && method === "GET") return true;
+  // Etiquetas
+  if (pathname === "/admin/labels") return true;
   return false;
 }
 

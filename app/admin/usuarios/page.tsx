@@ -48,7 +48,7 @@ export default function UsuariosPage() {
     <div style={{ padding: "32px 20px", maxWidth: "820px" }}>
       <h1 style={{ fontSize: "24px", fontWeight: 700, letterSpacing: "-0.02em", marginBottom: "4px" }}>Usuarios</h1>
       <p style={{ fontSize: "13px", color: "#737373", marginBottom: "24px" }}>
-        Las <b>vendedoras</b> solo entran a la caja: no ven pedidos, clientes, productos, costos ni cierres anteriores. Cada venta y cada cierre queda con su nombre.
+        Las <b>vendedoras</b> entran a la caja, a cargar productos y stock, y a etiquetas. No ven pedidos, clientes, la lista de productos con costos ni cierres anteriores. Cada venta, cierre y retiro queda con su nombre.
       </p>
 
       {msg && <p style={{ background: "#DCFCE7", color: "#166534", padding: "10px 14px", borderRadius: "10px", fontSize: "13px", marginBottom: "16px" }}>{msg}</p>}
@@ -83,7 +83,7 @@ export default function UsuariosPage() {
         <div style={{ display: "flex", gap: "8px", marginBottom: "16px" }}>
           {["VENDEDOR", "ADMIN"].map((r) => (
             <button key={r} onClick={() => setForm({ ...form, role: r })} style={{ ...btn, background: form.role === r ? "#0A0A0A" : "white", color: form.role === r ? "white" : "#0A0A0A", borderColor: form.role === r ? "#0A0A0A" : "#D1D1D1" }}>
-              {r === "VENDEDOR" ? "Vendedora (solo caja)" : "Admin (todo)"}
+              {r === "VENDEDOR" ? "Vendedora (caja y stock)" : "Admin (todo)"}
             </button>
           ))}
         </div>

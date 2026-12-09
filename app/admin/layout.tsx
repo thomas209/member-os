@@ -44,6 +44,10 @@ const groups: NavGroup[] = [
 // Vendedoras: solo la caja (el middleware bloquea el resto igual).
 const vendedoraGroups: NavGroup[] = [
   { title: "Punto de venta", links: [{ href: "/admin/pos", label: "Caja", icon: "qr" }] },
+  { title: "Stock", links: [
+    { href: "/admin/stock/cargar", label: "Cargar stock", icon: "caja" },
+    { href: "/admin/labels", label: "Etiquetas", icon: "impresora" },
+  ]},
 ];
 
 const allLinks = groups.flatMap((g) => g.links);
