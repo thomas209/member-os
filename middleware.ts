@@ -5,6 +5,15 @@ import type { NextRequest } from "next/server";
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // Panel viejo (app/(admin): /dashboard, /orders/<id>, /login) quedo publicado SIN login.
+  // Se manda todo al panel nuevo, que si pide login.
+  if (pathname === "/login" || pathname.startsWith("/dashboard") || pathname.startsWith("/orders/")) {
+    const destino = pathname.startsWith("/dashboard/orders/") || pathname.startsWith("/orders/")
+      ? "/admin/orders/" + pathname.split("/").pop()
+      : pathname === "/login" ? "/admin/login" : "/admin/orders";
+    return NextResponse.redirect(new URL(destino, request.url));
+  }
+
   // Dejar pasar la página de login y el endpoint de next-auth
   if (pathname === "/admin/login" || pathname.startsWith("/api/auth")) {
     return NextResponse.next();
@@ -54,5 +63,5 @@ function permitidoVendedora(pathname: string, method: string) {
 
 export const config = {
   // /api/upload: solo lo usa el panel; sin login cualquiera podia subir a Cloudinary.
-  matcher: ["/admin/:path*", "/api/admin/:path*", "/api/upload"],
+  matcher: ["/admin/:path*", "/api/admin/:path*", "/api/upload", "/dashboard/:path*", "/orders/:path*", "/login"],
 };
