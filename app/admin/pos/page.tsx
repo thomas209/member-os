@@ -60,6 +60,54 @@ function extractScannedVariantId(rawCode: string): string {
   }
 }
 
+// Fila del carrito: foto, botones grandes y deslizar a la izquierda para borrar (celu).
+function CartRow({ item, onQty, onRemove }: { item: ScannedItem; onQty: (q: number) => void; onRemove: () => void }) {
+  const [dx, setDx] = useState(0);
+  const inicio = useRef<number | null>(null);
+  const BORRAR = 90;
+  return (
+    <div style={{ position: "relative", overflow: "hidden", borderBottom: "1px solid #F4F4F4" }}>
+      <div style={{ position: "absolute", inset: 0, background: "#DC2626", color: "white", display: "flex", alignItems: "center", justifyContent: "flex-end", paddingRight: "18px", fontSize: "13px", fontWeight: 700 }}>
+        Borrar
+      </div>
+      <div
+        onTouchStart={(e) => { inicio.current = e.touches[0].clientX; }}
+        onTouchMove={(e) => { if (inicio.current !== null) setDx(Math.min(0, e.touches[0].clientX - inicio.current)); }}
+        onTouchEnd={() => { if (dx < -BORRAR) onRemove(); setDx(0); inicio.current = null; }}
+        style={{ position: "relative", display: "flex", gap: "12px", padding: "12px", background: "white", transform: `translateX(${dx}px)`, transition: inicio.current === null ? "transform .2s" : "none" }}
+      >
+        {item.image ? (
+          <img src={item.image} alt={item.name} style={{ width: "64px", height: "64px", objectFit: "cover", borderRadius: "10px", flexShrink: 0 }} />
+        ) : (
+          <div style={{ width: "64px", height: "64px", backgroundColor: "#F4F4F4", borderRadius: "10px", flexShrink: 0 }} />
+        )}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: "8px" }}>
+            <p style={{ fontSize: "13px", fontWeight: 600, lineHeight: 1.3 }}>{item.name}</p>
+            <button onClick={onRemove} aria-label="Sacar del carrito" style={{ width: "28px", height: "28px", flexShrink: 0, border: "none", background: "#F4F4F4", color: "#737373", borderRadius: "8px", cursor: "pointer", fontSize: "15px" }}>×</button>
+          </div>
+          <p style={{ fontSize: "12px", color: "#737373", marginTop: "2px" }}>
+            Talle {item.size}
+            {item.qty > item.stock ? (
+              <span style={{ color: "#DC2626", fontWeight: 600 }}> · supera el stock ({item.stock})</span>
+            ) : item.qty === item.stock ? (
+              <span style={{ color: "#D97706", fontWeight: 600 }}> · última unidad</span>
+            ) : null}
+          </p>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "8px" }}>
+            <button onClick={() => onQty(item.qty - 1)} disabled={item.qty <= 1} aria-label="Menos"
+              style={{ width: "36px", height: "36px", border: "1px solid #E8E8E8", background: "white", borderRadius: "10px", fontSize: "18px", cursor: "pointer", opacity: item.qty <= 1 ? 0.35 : 1 }}>−</button>
+            <span style={{ fontSize: "15px", fontWeight: 700, minWidth: "18px", textAlign: "center" }}>{item.qty}</span>
+            <button onClick={() => onQty(item.qty + 1)} disabled={item.qty >= item.stock} aria-label="Más" title={item.qty >= item.stock ? "No hay más stock disponible" : undefined}
+              style={{ width: "36px", height: "36px", border: "1px solid #E8E8E8", background: "white", borderRadius: "10px", fontSize: "18px", cursor: item.qty >= item.stock ? "not-allowed" : "pointer", opacity: item.qty >= item.stock ? 0.35 : 1 }}>+</button>
+            <span style={{ fontSize: "14px", fontWeight: 700, marginLeft: "auto" }}>${(item.price * item.qty).toLocaleString("es-AR")}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // "Bip" al escanear (Web Audio, sin archivos). El navegador solo deja sonar despues de
 // un toque del usuario: por eso se "desbloquea" al tocar Escanear / Recibir.
 let audioCtx: AudioContext | null = null;
@@ -191,6 +239,22 @@ export default function PosPage() {
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  // Autocompletar: clientes que ya compraron (local o web)
+  const [clienteSugs, setClienteSugs] = useState<{ firstName: string; lastName: string; email: string; phone: string | null }[]>([]);
+  const clienteTimer = useRef<any>(null);
+  const buscarCliente = (q: string) => {
+    if (clienteTimer.current) clearTimeout(clienteTimer.current);
+    if (q.trim().length < 3) { setClienteSugs([]); return; }
+    clienteTimer.current = setTimeout(() => {
+      fetch("/api/admin/pos/customers?q=" + encodeURIComponent(q.trim())).then((r) => r.json()).then((d) => setClienteSugs(d.customers || [])).catch(() => {});
+    }, 300);
+  };
+  const elegirCliente = (c: { firstName: string; lastName: string; email: string; phone: string | null }) => {
+    setCustomerName((c.firstName + " " + c.lastName).trim());
+    setCustomerEmail(c.email);
+    setCustomerPhone(c.phone || "");
+    setClienteSugs([]);
+  };
 
   // --- Historial de ventas del turno ---
   const [showSalesModal, setShowSalesModal] = useState(false);
@@ -796,6 +860,7 @@ export default function PosPage() {
       setCustomerName("");
       setCustomerEmail("");
       setCustomerPhone("");
+      setClienteSugs([]);
     } catch {
       setCheckoutError(
         "Se perdió la conexión. Podés volver a tocar Cobrar: si la venta ya se había registrado, no se cobra dos veces."
@@ -923,6 +988,12 @@ export default function PosPage() {
                   <span style={{ fontSize: "14px", fontWeight: 600 }}>{lectorLast.name}</span>
                   <button onClick={deshacerUltimo} style={{ padding: "8px 12px", fontSize: "12px", fontWeight: 600, border: "1px solid #FCA5A5", color: "#B91C1C", backgroundColor: "white", borderRadius: "8px", cursor: "pointer", whiteSpace: "nowrap" }}>↩ Deshacer</button>
                 </div>
+                {lectorLast.stock <= 2 && (
+                  <div style={{ margin: "8px 0 4px", padding: "8px 10px", borderRadius: "8px", fontSize: "13px", fontWeight: 700,
+                    backgroundColor: lectorLast.stock <= 1 ? "#FEE2E2" : "#FEF3C7", color: lectorLast.stock <= 1 ? "#B91C1C" : "#92400E" }}>
+                    {lectorLast.stock <= 0 ? "⚠ Sin stock en el sistema" : lectorLast.stock === 1 ? "🔥 ¡Última unidad de este talle!" : "Quedan 2 de este talle"}
+                  </div>
+                )}
                 <p style={{ fontSize: "12px", color: "#737373", margin: "4px 0 8px" }}>Talle {lectorLast.size} · {lectorLast.stock} en stock. Tocá otro talle para cambiarlo:</p>
                 <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
                   {lectorLast.allVariants.map((v) => (
@@ -1119,6 +1190,12 @@ export default function PosPage() {
                 </p>
               </div>
             </div>
+            {lastScanned.stock <= 2 && (
+              <div style={{ marginBottom: "12px", padding: "10px 12px", borderRadius: "10px", fontSize: "14px", fontWeight: 700,
+                backgroundColor: lastScanned.stock <= 1 ? "#FEE2E2" : "#FEF3C7", color: lastScanned.stock <= 1 ? "#B91C1C" : "#92400E" }}>
+                {lastScanned.stock <= 0 ? "⚠ Sin stock en el sistema para el talle " + lastScanned.size : lastScanned.stock === 1 ? "🔥 ¡Última unidad del talle " + lastScanned.size + "!" : "Quedan 2 del talle " + lastScanned.size}
+              </div>
+            )}
 
             {/* Desglose de todos los talles del modelo — clickeables para corregir el talle */}
             <p style={{ fontSize: "11px", color: "#A3A3A3", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: "4px" }}>
@@ -1197,43 +1274,7 @@ export default function PosPage() {
             </p>
           ) : (
             cart.map((item) => (
-              <div key={item.variantId} style={{ display: "flex", gap: "10px", padding: "10px", borderBottom: "1px solid #F4F4F4" }}>
-                {item.image ? (
-                  <img src={item.image} alt={item.name} style={{ width: "48px", height: "48px", objectFit: "cover", borderRadius: "6px" }} />
-                ) : (
-                  <div style={{ width: "48px", height: "48px", backgroundColor: "#F4F4F4", borderRadius: "6px" }} />
-                )}
-                <div style={{ flex: 1 }}>
-                  <p style={{ fontSize: "12px", fontWeight: "600" }}>{item.name}</p>
-                  <p style={{ fontSize: "11px", color: "#737373" }}>
-                    Talle {item.size}
-                    {item.qty > item.stock && (
-                      <span style={{ color: "#DC2626", fontWeight: "600" }}> · supera el stock ({item.stock})</span>
-                    )}
-                  </p>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "4px" }}>
-                    <button onClick={() => updateQty(item.variantId, item.qty - 1)} style={{ width: "20px", height: "20px", border: "1px solid #E8E8E8", background: "white", cursor: "pointer" }}>-</button>
-                    <span style={{ fontSize: "12px" }}>{item.qty}</span>
-                    <button
-                      onClick={() => updateQty(item.variantId, item.qty + 1)}
-                      disabled={item.qty >= item.stock}
-                      title={item.qty >= item.stock ? "No hay mas stock disponible" : undefined}
-                      style={{
-                        width: "20px",
-                        height: "20px",
-                        border: "1px solid #E8E8E8",
-                        background: "white",
-                        cursor: item.qty >= item.stock ? "not-allowed" : "pointer",
-                        opacity: item.qty >= item.stock ? 0.4 : 1,
-                      }}
-                    >
-                      +
-                    </button>
-                    <span style={{ fontSize: "12px", fontWeight: "700", marginLeft: "auto" }}>${(item.price * item.qty).toLocaleString("es-AR")}</span>
-                  </div>
-                </div>
-                <button onClick={() => removeFromCart(item.variantId)} style={{ background: "none", border: "none", color: "#DC2626", cursor: "pointer", fontSize: "16px" }}>×</button>
-              </div>
+              <CartRow key={item.variantId} item={item} onQty={(q) => updateQty(item.variantId, q)} onRemove={() => removeFromCart(item.variantId)} />
             ))
           )}
         </div>
@@ -1464,24 +1505,36 @@ export default function PosPage() {
                   <input
                     type="text"
                     value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
+                    onChange={(e) => { setCustomerName(e.target.value); buscarCliente(e.target.value); }}
                     placeholder="Nombre y apellido"
                     style={{ width: "100%", padding: "10px 12px", fontSize: "13px", border: "1px solid #E8E8E8", borderRadius: "8px", marginBottom: "8px", boxSizing: "border-box" }}
                   />
                   <input
                     type="email"
                     value={customerEmail}
-                    onChange={(e) => setCustomerEmail(e.target.value)}
+                    onChange={(e) => { setCustomerEmail(e.target.value); buscarCliente(e.target.value); }}
                     placeholder="Email"
                     style={{ width: "100%", padding: "10px 12px", fontSize: "13px", border: "1px solid #E8E8E8", borderRadius: "8px", marginBottom: "8px", boxSizing: "border-box" }}
                   />
                   <input
                     type="tel"
                     value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    onChange={(e) => { setCustomerPhone(e.target.value); buscarCliente(e.target.value); }}
                     placeholder="Telefono"
                     style={{ width: "100%", padding: "10px 12px", fontSize: "13px", border: "1px solid #E8E8E8", borderRadius: "8px", boxSizing: "border-box" }}
                   />
+                  {clienteSugs.length > 0 && (
+                    <div style={{ marginTop: "8px", border: "1px solid #E8E8E8", borderRadius: "8px", overflow: "hidden" }}>
+                      <p style={{ fontSize: "11px", color: "#737373", padding: "8px 10px 4px" }}>¿Es alguno de estos clientes?</p>
+                      {clienteSugs.map((c) => (
+                        <button key={c.email} onClick={() => elegirCliente(c)}
+                          style={{ display: "block", width: "100%", textAlign: "left", padding: "10px", border: "none", borderTop: "1px solid #F4F4F4", background: "white", cursor: "pointer" }}>
+                          <span style={{ fontSize: "13px", fontWeight: 600 }}>{c.firstName} {c.lastName}</span>
+                          <span style={{ display: "block", fontSize: "12px", color: "#737373" }}>{c.email}{c.phone ? " · " + c.phone : ""}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
