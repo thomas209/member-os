@@ -1,6 +1,7 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { buildWhatsappLink } from "@/lib/whatsapp";
+import CierreCaja from "@/components/pos/CierreCaja";
 import { CARD_TYPES, type CardType } from "@/lib/payment-split";
 
 const CARD_BUTTONS: Record<CardType, string> = { DEBITO: "Débito", CREDITO_1: "Crédito 1 pago", CREDITO_3: "Crédito 3 cuotas" };
@@ -300,6 +301,8 @@ export default function PosPage() {
       const res = await fetch("/api/admin/pos/cash-register/current");
       const data = await res.json();
       setCashSession(data.session ?? null);
+      // Caja cerrada: el monto inicial arranca con el fondo que se dejo en el ultimo cierre
+      if (!data.session && typeof data.ultimoFondo === "number") setOpeningAmountInput((v) => v || String(data.ultimoFondo));
       return data;
     } catch {
       setCashSession(null);
@@ -437,6 +440,7 @@ export default function PosPage() {
     setLastScanned(null);
     setLastSale(null);
     setCashSession(null);
+    fetchCashSession(); // trae el fondo que se dejo, para la proxima apertura
   };
 
   const lookupVariant = async (scannedCode: string) => {
@@ -1686,102 +1690,11 @@ export default function PosPage() {
         </div>
       )}
 
-      {/* MODAL DE CIERRE DE CAJA */}
-      {showCloseModal && (
+      {/* MODAL DE CIERRE DE CAJA (components/pos/CierreCaja.tsx) */}
+      {showCloseModal && cashSession && (
         <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, padding: "16px" }}>
-          <div style={{ backgroundColor: "white", borderRadius: "12px", padding: "24px", width: "100%", maxWidth: "380px", maxHeight: "calc(100dvh - 32px)", overflowY: "auto" }}>
-            {!closeResult ? (
-              <>
-                <h2 style={{ fontSize: "18px", fontWeight: "700", marginBottom: "16px" }}>Cerrar caja</h2>
-
-                {closeSummary ? (
-                  <div style={{ backgroundColor: "#F4F4F4", borderRadius: "8px", padding: "14px", marginBottom: "16px" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", color: "#737373", marginBottom: "4px" }}>
-                      <span>Ventas ({closeSummary.orderCount})</span>
-                    </div>
-                    {(["EFECTIVO", "TARJETA", "TRANSFERENCIA"] as const).map((m) => (
-                      <div key={m} style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", marginBottom: "2px" }}>
-                        <span>{PAYMENT_LABELS[m]}</span>
-                        <span style={{ fontWeight: "600" }}>${(closeSummary.totals[m] || 0).toLocaleString("es-AR")}</span>
-                      </div>
-                    ))}
-                    {closeSummary.movementsNet && closeSummary.movementsNet.retiros + closeSummary.movementsNet.gastos > 0 && (
-                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", marginTop: "6px", color: "#DC2626" }}>
-                        <span>Retiros y gastos</span>
-                        <span style={{ fontWeight: "600" }}>-${(closeSummary.movementsNet.retiros + closeSummary.movementsNet.gastos).toLocaleString("es-AR")}</span>
-                      </div>
-                    )}
-                    {closeSummary.movementsNet && closeSummary.movementsNet.ingresos > 0 && (
-                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", marginTop: "2px" }}>
-                        <span>Ingresos de efectivo</span>
-                        <span style={{ fontWeight: "600" }}>+${closeSummary.movementsNet.ingresos.toLocaleString("es-AR")}</span>
-                      </div>
-                    )}
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", marginTop: "8px", paddingTop: "8px", borderTop: "1px solid #E8E8E8", fontWeight: "700" }}>
-                      <span>Efectivo esperado en caja</span>
-                      <span>${closeSummary.expectedCash.toLocaleString("es-AR")}</span>
-                    </div>
-                  </div>
-                ) : (
-                  <p style={{ fontSize: "13px", color: "#737373", marginBottom: "16px" }}>Calculando totales...</p>
-                )}
-
-                <label style={{ fontSize: "11px", color: "#A3A3A3", textTransform: "uppercase", letterSpacing: "0.06em" }}>Efectivo contado en caja</label>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  value={closingCountInput}
-                  onChange={(e) => setClosingCountInput(e.target.value)}
-                  placeholder="0"
-                  style={{ width: "100%", padding: "12px", fontSize: "16px", fontWeight: "700", border: "1px solid #E8E8E8", borderRadius: "8px", marginTop: "6px", marginBottom: "16px" }}
-                />
-
-                {closeError && (
-                  <p style={{ color: "#DC2626", fontSize: "13px", marginBottom: "16px" }}>{closeError}</p>
-                )}
-
-                <div style={{ display: "flex", gap: "8px" }}>
-                  <button
-                    onClick={() => setShowCloseModal(false)}
-                    disabled={closingCash}
-                    style={{ flex: 1, padding: "12px", fontSize: "13px", fontWeight: "600", backgroundColor: "white", color: "#737373", border: "1px solid #E8E8E8", borderRadius: "8px", cursor: "pointer" }}
-                  >
-                    Volver
-                  </button>
-                  <button
-                    onClick={closeCashRegister}
-                    disabled={closingCash}
-                    style={{ flex: 2, padding: "12px", fontSize: "13px", fontWeight: "700", backgroundColor: "#0A0A0A", color: "white", border: "none", borderRadius: "8px", cursor: closingCash ? "default" : "pointer", opacity: closingCash ? 0.6 : 1 }}
-                  >
-                    {closingCash ? "Cerrando..." : "Cerrar caja"}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <h2 style={{ fontSize: "18px", fontWeight: "700", marginBottom: "16px" }}>Caja cerrada</h2>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", marginBottom: "6px" }}>
-                  <span>Esperado</span>
-                  <span style={{ fontWeight: "600" }}>${closeResult.expectedCash.toLocaleString("es-AR")}</span>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", marginBottom: "6px" }}>
-                  <span>Contado</span>
-                  <span style={{ fontWeight: "600" }}>${closeResult.counted.toLocaleString("es-AR")}</span>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "14px", marginBottom: "20px", paddingTop: "8px", borderTop: "1px solid #E8E8E8" }}>
-                  <span style={{ fontWeight: "700" }}>Diferencia</span>
-                  <span style={{ fontWeight: "700", color: closeResult.difference === 0 ? "#16A34A" : "#DC2626" }}>
-                    {closeResult.difference > 0 ? "+" : ""}${closeResult.difference.toLocaleString("es-AR")}
-                  </span>
-                </div>
-                <button
-                  onClick={finishClosing}
-                  style={{ width: "100%", padding: "14px", fontSize: "14px", fontWeight: "700", backgroundColor: "#0A0A0A", color: "white", border: "none", borderRadius: "8px", cursor: "pointer" }}
-                >
-                  Listo
-                </button>
-              </>
-            )}
+          <div style={{ backgroundColor: "white", borderRadius: "12px", padding: "24px", width: "100%", maxWidth: "420px", maxHeight: "calc(100dvh - 32px)", overflowY: "auto" }}>
+            <CierreCaja sessionId={cashSession.id} onCancel={() => setShowCloseModal(false)} onDone={finishClosing} />
           </div>
         </div>
       )}

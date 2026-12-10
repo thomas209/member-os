@@ -74,14 +74,26 @@ export async function buildDailySummary(inicio: Date, fin: Date) {
     include: { cashMovements: true },
     orderBy: { closedAt: "asc" },
   });
-  const cajas = sesiones.map((s) => ({
+  const cajas = sesiones.map((s) => {
+    const ct = (s.closingTotals && typeof s.closingTotals === "object" ? s.closingTotals : {}) as Record<string, any>;
+    const tpt = (ct.tarjetaPorTipo || {}) as Record<string, number>;
+    const posnet = (ct.posnet || {}) as Record<string, number>;
+    const posnetDif = Object.keys(posnet).filter((k) => Math.abs(Number(posnet[k]) - Number(tpt[k] || 0)) >= 1)
+      .map((k) => ({ tipo: k, sistema: Number(tpt[k] || 0), posnet: Number(posnet[k]) }));
+    return ({
     esperado: s.expectedCash !== null ? Number(s.expectedCash) : null,
     contado: s.closingAmountCounted !== null ? Number(s.closingAmountCounted) : null,
     diferencia: s.closingDifference !== null ? Number(s.closingDifference) : null,
     cerroPor: s.closedByName,
     movimientos: s.cashMovements.map((m) => ({ tipo: m.type, monto: Number(m.amount), motivo: m.note, por: m.createdByName })),
     neto: netoMovimientos(s.cashMovements),
-  }));
+    motivo: typeof ct.motivo === "string" ? ct.motivo : null,
+    aRetirar: typeof ct.aRetirar === "number" ? ct.aRetirar : null,
+    fondo: typeof ct.fondo === "number" ? ct.fondo : null,
+    posnetDif,
+    transferenciasPendientes: Array.isArray(ct.transferenciasPendientes) ? (ct.transferenciasPendientes as { orderNumber: number; monto: number }[]) : [],
+  });
+  });
 
   // Stock restado a mano en el dia (carga rapida), con quien y por que
   const restasMovs = await prisma.stockMovement.findMany({

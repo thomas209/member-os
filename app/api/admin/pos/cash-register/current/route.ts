@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { breakdown } from "@/lib/payment-split";
-import { netoMovimientos } from "@/lib/cashMovements";
+import { calcularCaja, ultimoFondo } from "@/lib/cashClose";
 
 // Devuelve la sesion de caja abierta (si hay una) junto con los totales
 // vendidos en esa sesion, desglosados por metodo de pago.
@@ -14,29 +13,13 @@ export async function GET() {
     });
 
     if (!session) {
-      return NextResponse.json({ session: null });
+      // Para precargar "monto inicial" con el fondo que se dejo en el ultimo cierre
+      return NextResponse.json({ session: null, ultimoFondo: await ultimoFondo() });
     }
 
-    // Una venta con pago dividido suma cada parte en su medio.
-    const orders = await prisma.order.findMany({
-      where: { cashRegisterSessionId: session.id, status: { not: "CANCELLED" } },
-      select: { paymentMethod: true, paymentSplit: true, total: true },
-    });
-
-    const totals: Record<string, number> = { EFECTIVO: 0, TARJETA: 0, TRANSFERENCIA: 0 };
-    for (const o of orders) {
-      const b = breakdown(o.paymentMethod, o.paymentSplit, Number(o.total));
-      totals.EFECTIVO += b.EFECTIVO;
-      totals.TARJETA += b.TARJETA;
-      totals.TRANSFERENCIA += b.TRANSFERENCIA;
-    }
-    const orderCount = orders.length;
-
-    // Retiros / gastos / ingresos de efectivo de esta caja
-    const movements = await prisma.cashMovement.findMany({ where: { sessionId: session.id }, orderBy: { createdAt: "asc" } });
-    const mov = netoMovimientos(movements);
-
-    const expectedCash = Number(session.openingAmount) + totals.EFECTIVO + mov.neto;
+    const c = await calcularCaja(session.id, Number(session.openingAmount));
+    const { totals, orderCount, movements, expectedCash } = c;
+    const mov = c.mov;
 
     return NextResponse.json({
       session: {
@@ -50,6 +33,8 @@ export async function GET() {
       expectedCash,
       movements: movements.map((m) => ({ id: m.id, type: m.type, amount: Number(m.amount), note: m.note, createdByName: m.createdByName, createdAt: m.createdAt })),
       movementsNet: mov,
+      tarjetaPorTipo: c.tarjetaPorTipo,
+      transferencias: c.transferencias,
     });
   } catch (error) {
     console.error("Error obteniendo caja:", error);

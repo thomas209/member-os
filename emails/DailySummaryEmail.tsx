@@ -45,6 +45,15 @@ export default function DailySummaryEmail({ dia, r, panelUrl }: { dia: string; r
           {c.diferencia !== null && (
             <Fila label={c.diferencia === 0 ? "Diferencia ✓" : "Diferencia ⚠"} value={(c.diferencia > 0 ? "+" : "") + pesos(Math.round(c.diferencia))} fuerte />
           )}
+          {c.motivo && <Fila label="Motivo" value={c.motivo} />}
+          {c.fondo !== null && <Fila label="Fondo para mañana" value={pesos(Math.round(c.fondo))} />}
+          {c.aRetirar !== null && <Fila label="A retirar" value={pesos(Math.round(c.aRetirar))} fuerte />}
+          {c.posnetDif.map((p) => (
+            <Fila key={p.tipo} label={"⚠ Posnet " + (p.tipo === "DEBITO" ? "débito" : p.tipo === "CREDITO_1" ? "crédito 1 pago" : "crédito 3 cuotas")} value={"sistema " + pesos(Math.round(p.sistema)) + " / posnet " + pesos(Math.round(p.posnet))} />
+          ))}
+          {c.transferenciasPendientes.length > 0 && (
+            <Fila label="⚠ Transferencias sin verificar" value={c.transferenciasPendientes.map((t) => "#" + t.orderNumber + " " + pesos(Math.round(t.monto))).join(", ")} />
+          )}
           {c.movimientos.map((m, j) => (
             <Fila key={j} label={(m.tipo === "INGRESO" ? "Ingreso" : m.tipo === "GASTO" ? "Gasto" : "Retiro") + ": " + m.motivo} value={(m.tipo === "INGRESO" ? "+" : "-") + pesos(Math.round(m.monto))} />
           ))}

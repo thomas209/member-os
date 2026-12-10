@@ -20,8 +20,8 @@ export async function GET() {
   });
 
   const cierres = await prisma.cashRegisterSession.findMany({
-    where: { closedAt: { gte: desde }, closingDifference: { not: 0 } },
-    select: { id: true, closedAt: true, closingDifference: true, closedByName: true },
+    where: { closedAt: { gte: desde } },
+    select: { id: true, closedAt: true, closingDifference: true, closedByName: true, closingTotals: true },
     orderBy: { closedAt: "desc" },
     take: 10,
   });
@@ -39,15 +39,31 @@ export async function GET() {
           href: "/admin/products/" + m.variant.product.id + "/edit",
         };
       }),
-    ...cierres.map((c) => {
-      const d = Number(c.closingDifference);
-      return {
-        id: "c-" + c.id,
-        at: c.closedAt!,
-        title: "Caja cerrada con " + (d > 0 ? "sobrante" : "faltante") + " de $" + Math.abs(d).toLocaleString("es-AR"),
-        detail: c.closedByName ? "Cerró " + c.closedByName.split(" ")[0] : "",
-        href: "/admin/pos/cash-history/" + c.id,
-      };
+    ...cierres.flatMap((c) => {
+      const d = Number(c.closingDifference || 0);
+      const ct = (c.closingTotals && typeof c.closingTotals === "object" ? c.closingTotals : {}) as Record<string, any>;
+      const quien = c.closedByName ? "Cerró " + c.closedByName.split(" ")[0] : "";
+      const avisos: { id: string; at: Date; title: string; detail: string; href: string }[] = [];
+      if (Math.abs(d) >= 1) {
+        avisos.push({
+          id: "c-" + c.id,
+          at: c.closedAt!,
+          title: "Caja cerrada con " + (d > 0 ? "sobrante" : "faltante") + " de $" + Math.abs(d).toLocaleString("es-AR"),
+          detail: [quien, ct.motivo ? "Motivo: " + ct.motivo : ""].filter(Boolean).join(" · "),
+          href: "/admin/pos/cash-history/" + c.id,
+        });
+      }
+      const pend = Array.isArray(ct.transferenciasPendientes) ? ct.transferenciasPendientes : [];
+      if (pend.length) {
+        avisos.push({
+          id: "t-" + c.id,
+          at: c.closedAt!,
+          title: pend.length + (pend.length === 1 ? " transferencia sin verificar" : " transferencias sin verificar"),
+          detail: pend.map((t: any) => "#" + t.orderNumber + " $" + Math.round(t.monto).toLocaleString("es-AR")).join(", ") + (quien ? " · " + quien : ""),
+          href: "/admin/pos/cash-history/" + c.id,
+        });
+      }
+      return avisos;
     }),
   ].sort((a, b) => +new Date(b.at) - +new Date(a.at));
 

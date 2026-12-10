@@ -1,8 +1,7 @@
 import { NextResponse, NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
-import { breakdown } from "@/lib/payment-split";
-import { netoMovimientos } from "@/lib/cashMovements";
+import { calcularCaja, CARD_TYPES } from "@/lib/cashClose";
 
 // Cierra la sesion de caja abierta: compara el efectivo contado a mano
 // contra lo esperado (apertura + ventas en efectivo de la sesion).
@@ -26,25 +25,32 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "No se encontro una caja abierta con ese id" }, { status: 400 });
     }
 
-    // Solo la parte en efectivo de cada venta (incluye la parte en efectivo
-    // de los pagos divididos).
-    const orders = await prisma.order.findMany({
-      where: { cashRegisterSessionId: session.id, status: { not: "CANCELLED" } },
-      select: { paymentMethod: true, paymentSplit: true, total: true },
-    });
+    const c = await calcularCaja(session.id, Number(session.openingAmount));
+    const { totals, mov, expectedCash } = c;
+    const difference = Math.round((counted - expectedCash) * 100) / 100;
 
-    const totals = { EFECTIVO: 0, TARJETA: 0, TRANSFERENCIA: 0 };
-    for (const o of orders) {
-      const b = breakdown(o.paymentMethod, o.paymentSplit, Number(o.total));
-      totals.EFECTIVO += b.EFECTIVO;
-      totals.TARJETA += b.TARJETA;
-      totals.TRANSFERENCIA += b.TRANSFERENCIA;
+    // Motivo obligatorio si el efectivo no cuadra
+    const motivo = String(body.motivo || "").trim().slice(0, 300);
+    if (Math.abs(difference) >= 1 && !motivo) {
+      return NextResponse.json({ error: "El efectivo no cuadra: escribí el motivo de la diferencia" }, { status: 400 });
     }
 
-    const movements = await prisma.cashMovement.findMany({ where: { sessionId: session.id } });
-    const mov = netoMovimientos(movements);
-    const expectedCash = Number(session.openingAmount) + totals.EFECTIVO + mov.neto;
-    const difference = counted - expectedCash;
+    // Cierre del posnet (opcional): lo que dice el lote por tipo de tarjeta
+    const posnetRaw = body.posnet && typeof body.posnet === "object" ? body.posnet : {};
+    const posnet: Record<string, number> = {};
+    for (const t of CARD_TYPES) {
+      const v = Number(posnetRaw[t]);
+      if (posnetRaw[t] !== "" && posnetRaw[t] !== null && posnetRaw[t] !== undefined && Number.isFinite(v) && v >= 0) posnet[t] = v;
+    }
+
+    // Transferencias tildadas contra el banco / Mercado Pago
+    const tildadas = new Set<string>(Array.isArray(body.transferenciasOk) ? body.transferenciasOk.map(String) : []);
+    const transferenciasPendientes = c.transferencias.filter((t) => !tildadas.has(t.id)).map((t) => ({ orderNumber: t.orderNumber, monto: t.monto }));
+
+    // Fondo que queda para mañana; el resto se retira
+    const fondoNum = Number(body.fondo);
+    const fondo = Number.isFinite(fondoNum) && fondoNum >= 0 ? Math.min(fondoNum, counted) : null;
+    const aRetirar = fondo !== null ? Math.round((counted - fondo) * 100) / 100 : null;
 
     const admin = await prisma.adminUser.findUnique({ where: { id: token.id as string }, select: { firstName: true, lastName: true } }).catch(() => null);
     const closedByName = admin ? (admin.firstName + " " + admin.lastName).trim() : String(token.email || token.name || "");
@@ -60,7 +66,14 @@ export async function POST(request: NextRequest) {
         closingAmountCounted: counted,
         expectedCash,
         closingDifference: difference,
-        closingTotals: { ...totals, orderCount: orders.length, retiros: mov.retiros, gastos: mov.gastos, ingresos: mov.ingresos },
+        closingTotals: {
+          ...totals, orderCount: c.orderCount, retiros: mov.retiros, gastos: mov.gastos, ingresos: mov.ingresos,
+          tarjetaPorTipo: c.tarjetaPorTipo,
+          ...(Object.keys(posnet).length ? { posnet } : {}),
+          transferenciasPendientes,
+          ...(fondo !== null ? { fondo, aRetirar } : {}),
+          ...(motivo ? { motivo } : {}),
+        },
         closedByName: closedByName || null,
       },
     });
@@ -73,6 +86,17 @@ export async function POST(request: NextRequest) {
       expectedCash,
       counted,
       difference,
+      totals,
+      tarjetaPorTipo: c.tarjetaPorTipo,
+      posnet,
+      transferenciasPendientes,
+      fondo,
+      aRetirar,
+      motivo,
+      mov,
+      orderCount: c.orderCount,
+      closedByName,
+      closedAt: new Date(),
     });
   } catch (error) {
     console.error("Error cerrando caja:", error);
