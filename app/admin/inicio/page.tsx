@@ -13,7 +13,7 @@ const fecha = (d: Date) => d.toLocaleDateString("es-AR", { day: "numeric", month
 export default async function InicioPage() {
   const { inicio, fin, etiqueta } = rangoDiaAR(new Date());
 
-  const [ventasHoy, caja, ultimoCierre, aDespachar, aDespacharN, transferencias, transferenciasN, sinPrecioN, stockBajo, stockBajoN] = await Promise.all([
+  const [ventasHoy, caja, ultimoCierre, aDespachar, aDespacharN, transferencias, transferenciasN, sinPrecioN, stockBajo, stockBajoN, paraPublicarN] = await Promise.all([
     prisma.order.findMany({ where: { createdAt: { gte: inicio, lt: fin }, status: { in: [...COUNTED_ORDER_STATUSES] } }, select: { channel: true, total: true } }),
     prisma.cashRegisterSession.findFirst({ where: { status: "OPEN" }, orderBy: { openedAt: "desc" }, select: { openedAt: true, openedBy: { select: { firstName: true } } } }),
     prisma.cashRegisterSession.findFirst({ where: { status: "CLOSED" }, orderBy: { closedAt: "desc" }, select: { id: true, closedAt: true, closingDifference: true, closedByName: true } }),
@@ -29,20 +29,21 @@ export default async function InicioPage() {
       orderBy: { createdAt: "asc" }, take: 6,
     }),
     prisma.order.count({ where: { channel: "ONLINE", paymentMethod: "TRANSFERENCIA", status: "PENDING" } }),
-    prisma.product.count({ where: { deletedAt: null, price: { lte: 0 } } }),
+    prisma.product.count({ where: { deletedAt: null, isActive: false, isEncargo: false, price: { lte: 0 } } }),
     prisma.productVariant.findMany({
       where: { stock: 1, product: { deletedAt: null } },
       select: { size: true, product: { select: { id: true, name: true } } },
       orderBy: { updatedAt: "desc" }, take: 8,
     }),
     prisma.productVariant.count({ where: { stock: 1, product: { deletedAt: null } } }),
+    prisma.product.count({ where: { deletedAt: null, isActive: false, isEncargo: false } }),
   ]);
 
   const local = ventasHoy.filter((o) => o.channel === "POS");
   const web = ventasHoy.filter((o) => o.channel !== "POS");
   const total = (xs: { total: unknown }[]) => xs.reduce((a, o) => a + Number(o.total), 0);
   const nombre = (o: { guestFirstName: string | null; guestLastName: string | null }) => [o.guestFirstName, o.guestLastName].filter(Boolean).join(" ") || "Sin nombre";
-  const pendientes = aDespacharN + transferenciasN + (sinPrecioN > 0 ? 1 : 0);
+  const pendientes = aDespacharN + transferenciasN + (paraPublicarN > 0 ? 1 : 0);
 
   const card: React.CSSProperties = { backgroundColor: "white", border: "1px solid #E8E8E8", borderRadius: "16px", padding: "18px 20px" };
   const kicker: React.CSSProperties = { fontSize: "11px", fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "#737373", marginBottom: "8px" };
@@ -139,13 +140,15 @@ export default async function InicioPage() {
           <Link href="/admin/stock" style={boton}>Ver stock →</Link>
         </div>
 
-        {/* Productos sin precio */}
+        {/* Para publicar: en el local, esperando foto de estudio */}
         <div style={card}>
-          <p style={kicker}>Productos sin precio · {sinPrecioN}</p>
-          <p style={{ fontSize: "13px", color: sinPrecioN ? "#525252" : "#A3A3A3" }}>
-            {sinPrecioN ? "Cargados desde el local sin precio: no se pueden vender ni publicar hasta completarlos." : "Todos tienen precio ✓"}
+          <p style={kicker}>Para publicar en la web · {paraPublicarN}</p>
+          <p style={{ fontSize: "13px", color: paraPublicarN ? "#525252" : "#A3A3A3" }}>
+            {paraPublicarN
+              ? "Están en el local y esperan la foto de estudio." + (sinPrecioN ? ` ${sinPrecioN} además no tienen precio.` : "")
+              : "Todo lo del local ya está en la web ✓"}
           </p>
-          {sinPrecioN > 0 && <Link href="/admin/products?ver=local" style={boton}>Completarlos →</Link>}
+          {paraPublicarN > 0 && <Link href="/admin/publicar" style={boton}>Publicarlos →</Link>}
         </div>
       </div>
 

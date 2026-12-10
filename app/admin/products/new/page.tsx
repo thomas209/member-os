@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ImageUpload from "@/components/admin/ImageUpload";
 import { useRouter } from "next/navigation";
 
@@ -24,6 +24,11 @@ export default function NewProductPage() {
     isEncargo: false,
     pickupLocation: "PINAMAR",
   });
+
+  // Desde "+ Agregar > Encargo" llega con ?encargo=1: ya viene marcado.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("encargo") === "1") setForm(prev => ({ ...prev, isEncargo: true }));
+  }, []);
 
   if (typeof window !== "undefined" && brands.length === 0 && categories.length === 0) {
     fetch("/api/admin/brands").then(r => r.json()).then(d => setBrands(d.brands || []));

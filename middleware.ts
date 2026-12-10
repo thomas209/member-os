@@ -58,6 +58,10 @@ function permitidoVendedora(pathname: string, method: string) {
   if (pathname === "/api/admin/categories" && method === "GET") return true;
   // Etiquetas
   if (pathname === "/admin/labels") return true;
+  // Publicar en la web (subir fotos de estudio; el precio no lo pueden cambiar, lo valida la API)
+  if (pathname === "/admin/publicar" || pathname.startsWith("/admin/publicar/")) return true;
+  if (/^\/api\/admin\/products\/[^/]+\/publicar$/.test(pathname) && method === "POST") return true;
+  if (pathname === "/api/admin/cloudinary-search" && method === "GET") return true;
   return false;
 }
 

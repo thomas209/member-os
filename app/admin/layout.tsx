@@ -21,15 +21,16 @@ const SECTIONS: Section[] = [
     { href: "/admin/pos", label: "Caja" },
     { href: "/admin/pos/cash-history", label: "Cierres" },
   ]},
+  // Todo producto entra por el local (carga rapida) o como encargo, y se publica en la web
+  // cuando tiene foto de estudio. Stock y etiquetas son de los mismos productos: van aca.
   { href: "/admin/products", label: "Productos", icon: "etiqueta", tabs: [
     { href: "/admin/products", label: "Productos" },
+    { href: "/admin/publicar", label: "Para publicar" },
+    { href: "/admin/stock/cargar", label: "Carga rápida" },
+    { href: "/admin/stock", label: "Stock" },
+    { href: "/admin/labels", label: "Etiquetas" },
     { href: "/admin/brands", label: "Marcas" },
     { href: "/admin/categories", label: "Categorías" },
-  ]},
-  { href: "/admin/stock", label: "Stock", icon: "caja", tabs: [
-    { href: "/admin/stock", label: "Stock" },
-    { href: "/admin/stock/cargar", label: "Cargar stock" },
-    { href: "/admin/labels", label: "Etiquetas" },
   ]},
   { href: "/admin/customers", label: "Clientes", icon: "gente", tabs: [
     { href: "/admin/customers", label: "Clientes" },
@@ -48,8 +49,9 @@ const SECTIONS: Section[] = [
 // Vendedoras: caja y carga de stock (el middleware bloquea el resto igual).
 const VENDEDORA_SECTIONS: Section[] = [
   { href: "/admin/pos", label: "Caja", icon: "qr", tabs: [{ href: "/admin/pos", label: "Caja" }] },
-  { href: "/admin/stock/cargar", label: "Stock", icon: "caja", tabs: [
+  { href: "/admin/stock/cargar", label: "Productos", icon: "etiqueta", tabs: [
     { href: "/admin/stock/cargar", label: "Cargar stock" },
+    { href: "/admin/publicar", label: "Para publicar" },
     { href: "/admin/labels", label: "Etiquetas" },
   ]},
 ];
@@ -58,7 +60,7 @@ const VENDEDORA_SECTIONS: Section[] = [
 // Las pesadas o que llaman a servicios externos (Etiquetas genera todos los QR; Redes/IA) no.
 const PRECARGAR = new Set([
   "/admin/inicio", "/admin/orders", "/admin/customers", "/admin/products", "/admin/stock",
-  "/admin/brands", "/admin/categories", "/admin/pos", "/admin/pos/cash-history", "/admin/usuarios",
+  "/admin/brands", "/admin/categories", "/admin/publicar", "/admin/pos", "/admin/pos/cash-history", "/admin/usuarios",
 ]);
 
 // Pestaña activa = la de href mas largo que coincide con la ruta
