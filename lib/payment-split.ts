@@ -14,6 +14,21 @@ export const METHOD_LABELS: Record<string, string> = {
   MIXTO: "Pago dividido",
 };
 
+// Tipo de tarjeta (debito / credito en 1 pago / credito en 3 cuotas). Se guarda en
+// el mismo JSON de paymentSplit con la clave "tarjeta" (readSplit la ignora porque
+// no es un medio): asi no hizo falta migrar la base.
+export const CARD_TYPES = ["DEBITO", "CREDITO_1", "CREDITO_3"] as const;
+export type CardType = (typeof CARD_TYPES)[number];
+export const CARD_LABELS: Record<CardType, string> = {
+  DEBITO: "débito",
+  CREDITO_1: "crédito 1 pago",
+  CREDITO_3: "crédito 3 cuotas",
+};
+export function readCardType(raw: unknown): CardType | null {
+  const v = raw && typeof raw === "object" ? (raw as Record<string, unknown>).tarjeta : null;
+  return typeof v === "string" && (CARD_TYPES as readonly string[]).includes(v) ? (v as CardType) : null;
+}
+
 // Lee el JSON guardado y se queda solo con montos validos (> 0).
 export function readSplit(raw: unknown): PaymentSplit {
   const out: PaymentSplit = {};
@@ -44,9 +59,13 @@ export function breakdown(paymentMethod: string | null | undefined, paymentSplit
 export function paymentLabel(paymentMethod: string | null | undefined, paymentSplit?: unknown): string {
   if (paymentMethod === "MIXTO") {
     const s = readSplit(paymentSplit);
-    const parts = POS_METHODS.filter((m) => s[m]).map((m) => METHOD_LABELS[m] + " $" + Math.round(s[m]!).toLocaleString("es-AR"));
+    const card = readCardType(paymentSplit);
+    const parts = POS_METHODS.filter((m) => s[m]).map((m) =>
+      METHOD_LABELS[m] + (m === "TARJETA" && card ? " " + CARD_LABELS[card] : "") + " $" + Math.round(s[m]!).toLocaleString("es-AR")
+    );
     return parts.length ? parts.join(" + ") : METHOD_LABELS.MIXTO;
   }
   if (!paymentMethod) return "-";
-  return METHOD_LABELS[paymentMethod] || paymentMethod;
+  const card = paymentMethod === "TARJETA" ? readCardType(paymentSplit) : null;
+  return (METHOD_LABELS[paymentMethod] || paymentMethod) + (card ? " " + CARD_LABELS[card] : "");
 }

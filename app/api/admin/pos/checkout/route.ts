@@ -6,7 +6,7 @@ import { upsertCustomerByEmail } from "@/lib/customerCrm";
 import { sendLocalSaleEmail } from "@/lib/email";
 import { getOrCreateLocalWebCoupon, LOCAL_WEB_COUPON } from "@/lib/localWebCoupon";
 import { sendPosReceiptWhatsApp } from "@/lib/social/whatsappOrder";
-import { POS_METHODS, readSplit, paymentLabel, type PaymentSplit } from "@/lib/payment-split";
+import { POS_METHODS, readSplit, paymentLabel, type PaymentSplit, CARD_TYPES, type CardType } from "@/lib/payment-split";
 
 // MIXTO = pago dividido (parte efectivo, parte tarjeta y/o transferencia)
 const PAYMENT_METHODS = ["EFECTIVO", "TARJETA", "TRANSFERENCIA", "MIXTO"];
@@ -68,6 +68,12 @@ export async function POST(request: NextRequest) {
     // Pago dividido: tiene que haber al menos dos medios con monto. Que la
     // suma de exacto el total se revisa abajo, cuando ya se calculo el total.
     const splitInput: PaymentSplit = paymentMethod === "MIXTO" ? readSplit(body.paymentSplit) : {};
+    // Con tarjeta (sola o en un pago dividido) hay que decir si fue debito o credito
+    const usaTarjeta = paymentMethod === "TARJETA" || (paymentMethod === "MIXTO" && (splitInput.TARJETA || 0) > 0);
+    const cardType = (CARD_TYPES as readonly string[]).includes(body.cardType) ? (body.cardType as CardType) : null;
+    if (usaTarjeta && !cardType) {
+      return NextResponse.json({ error: "Elegí si la tarjeta fue débito, crédito 1 pago o crédito 3 cuotas" }, { status: 400 });
+    }
     if (paymentMethod === "MIXTO" && Object.keys(splitInput).length < 2) {
       return NextResponse.json({ error: "Para dividir el pago carga el monto de al menos dos medios" }, { status: 400 });
     }
@@ -196,7 +202,8 @@ export async function POST(request: NextRequest) {
           total,
           channel: "POS",
           paymentMethod,
-          paymentSplit,
+          // Montos del pago dividido + tipo de tarjeta (clave "tarjeta")
+          paymentSplit: usaTarjeta ? { ...(paymentSplit || {}), tarjeta: cardType } : paymentSplit,
           paymentId: idemKey ?? undefined,
           sellerName: token.name ? String(token.name) : null,
           cashRegisterSessionId: cashSession.id,

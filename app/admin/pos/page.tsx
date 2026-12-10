@@ -1,6 +1,9 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { buildWhatsappLink } from "@/lib/whatsapp";
+import { CARD_TYPES, type CardType } from "@/lib/payment-split";
+
+const CARD_BUTTONS: Record<CardType, string> = { DEBITO: "Débito", CREDITO_1: "Crédito 1 pago", CREDITO_3: "Crédito 3 cuotas" };
 
 type VariantSummary = { id: string; size: string; stock: number };
 
@@ -214,6 +217,7 @@ export default function PosPage() {
   // --- Cobro ---
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod | "MIXTO" | null>(null);
+  const [cardType, setCardType] = useState<CardType | null>(null);
   // Pago dividido: monto que se paga con cada medio (texto del input)
   const [splitInputs, setSplitInputs] = useState<Record<PaymentMethod, string>>({ EFECTIVO: "", TARJETA: "", TRANSFERENCIA: "" });
   const [checkingOut, setCheckingOut] = useState(false);
@@ -282,7 +286,8 @@ export default function PosPage() {
   const splitRemaining = totalToCharge - splitSum;
   const splitUsed = (Object.keys(splitAmounts) as PaymentMethod[]).filter((m) => splitAmounts[m] > 0).length;
   const splitReady = Math.abs(splitRemaining) <= 1 && splitUsed >= 2;
-  const canConfirm = !!selectedMethod && (selectedMethod !== "MIXTO" || splitReady);
+  const necesitaTipoTarjeta = selectedMethod === "TARJETA" || (selectedMethod === "MIXTO" && splitAmounts.TARJETA > 0);
+  const canConfirm = !!selectedMethod && (selectedMethod !== "MIXTO" || splitReady) && (!necesitaTipoTarjeta || !!cardType);
   // Completa un medio con lo que falta para llegar al total
   const fillSplitRest = (m: PaymentMethod) => {
     const others = splitSum - splitAmounts[m];
@@ -763,6 +768,7 @@ export default function PosPage() {
       return;
     }
     setSelectedMethod(null);
+    setCardType(null);
     setSplitInputs({ EFECTIVO: "", TARJETA: "", TRANSFERENCIA: "" });
     setCheckoutError("");
     setCouponCodeInput("");
@@ -821,6 +827,7 @@ export default function PosPage() {
           items: cart.map((c) => ({ variantId: c.variantId, qty: c.qty })),
           paymentMethod: selectedMethod,
           paymentSplit: selectedMethod === "MIXTO" ? splitAmounts : undefined,
+          cardType: necesitaTipoTarjeta ? cardType : undefined,
           couponCode: appliedCoupon?.code,
           manualDiscount,
           customerName: customerName.trim(),
@@ -1348,6 +1355,24 @@ export default function PosPage() {
                 Dividir pago <span style={{ fontWeight: 400, opacity: 0.7 }}>· efectivo, tarjeta y/o transferencia</span>
               </button>
             </div>
+
+            {/* Tipo de tarjeta: obligatorio si se paga con tarjeta (sola o en el pago dividido) */}
+            {necesitaTipoTarjeta && (
+              <div style={{ marginBottom: "16px" }}>
+                <p style={{ fontSize: "11px", color: "#A3A3A3", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: "8px" }}>
+                  Tarjeta {!cardType && <span style={{ color: "#D97706", textTransform: "none", letterSpacing: 0 }}>· elegí una</span>}
+                </p>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "6px" }}>
+                  {CARD_TYPES.map((t) => (
+                    <button key={t} onClick={() => setCardType(t)}
+                      style={{ padding: "12px 6px", fontSize: "13px", fontWeight: 600, borderRadius: "8px", cursor: "pointer", lineHeight: 1.2,
+                        border: cardType === t ? "2px solid #0A0A0A" : "1px solid #E8E8E8", backgroundColor: cardType === t ? "#0A0A0A" : "white", color: cardType === t ? "white" : "#0A0A0A" }}>
+                      {CARD_BUTTONS[t]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {selectedMethod === "MIXTO" && (
               <div style={{ border: "1px solid #E8E8E8", borderRadius: "10px", padding: "12px", marginBottom: "16px" }}>
