@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import ImageUpload from "@/components/admin/ImageUpload";
 
@@ -98,7 +99,7 @@ export default function EditProductForm({ product, brands, categories, headerExt
   return (
     <div style={{padding:"48px",maxWidth:"800px"}}>
       <div style={{marginBottom:"32px"}}>
-        <a href="/admin/products" style={{fontSize:"12px",color:"#737373",textDecoration:"none"}}>← Productos</a>
+        <Link href="/admin/products" style={{fontSize:"12px",color:"#737373",textDecoration:"none"}}>← Productos</Link>
         <h1 style={{fontSize:"24px",fontWeight:"700",letterSpacing:"-0.02em",marginTop:"8px"}}>Editar producto</h1>
         <p style={{fontSize:"13px",color:"#737373",marginTop:"4px"}}>{product.name}</p>
         {headerExtra}
@@ -267,9 +268,9 @@ export default function EditProductForm({ product, brands, categories, headerExt
         <button onClick={handleSubmit} disabled={loading} style={{flex:1,padding:"16px",backgroundColor:loading?"#E8E8E8":"#0A0A0A",color:loading?"#A3A3A3":"white",fontSize:"13px",fontWeight:"600",letterSpacing:"0.1em",textTransform:"uppercase",border:"none",cursor:loading?"not-allowed":"pointer"}}>
           {loading ? "Guardando..." : "Guardar cambios"}
         </button>
-        <a href="/admin/products" style={{padding:"16px 24px",border:"1px solid #E8E8E8",fontSize:"13px",fontWeight:"600",letterSpacing:"0.1em",textTransform:"uppercase",textDecoration:"none",color:"#737373",backgroundColor:"white"}}>
+        <Link href="/admin/products" style={{padding:"16px 24px",border:"1px solid #E8E8E8",fontSize:"13px",fontWeight:"600",letterSpacing:"0.1em",textTransform:"uppercase",textDecoration:"none",color:"#737373",backgroundColor:"white"}}>
           Cancelar
-        </a>
+        </Link>
       </div>
     </div>
   );

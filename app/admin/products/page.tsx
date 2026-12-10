@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import DeleteProductButton from "./DeleteProductButton";
 
@@ -29,9 +30,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
           <h1 style={{fontSize:"24px",fontWeight:"700",letterSpacing:"-0.02em",marginBottom:"4px"}}>Productos</h1>
           <p style={{fontSize:"13px",color:"#737373"}}>{products.length} productos{ver === "local" ? " solo en el local" : ver === "web" ? " en la web" : " en total"}</p>
         </div>
-        <a href="/admin/products/new" className="adm-btn-main" style={{padding:"12px 24px",backgroundColor:"#0A0A0A",color:"white",fontSize:"12px",fontWeight:"600",letterSpacing:"0.08em",textTransform:"uppercase",textDecoration:"none"}}>
+        <Link href="/admin/products/new" className="adm-btn-main" style={{padding:"12px 24px",backgroundColor:"#0A0A0A",color:"white",fontSize:"12px",fontWeight:"600",letterSpacing:"0.08em",textTransform:"uppercase",textDecoration:"none"}}>
           + Nuevo producto
-        </a>
+        </Link>
       </div>
 
       <div style={{display:"flex",gap:"8px",marginBottom:"16px",flexWrap:"wrap"}}>
@@ -86,9 +87,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                   </td>
                   <td className="c-actions" style={{padding:"16px"}}>
                     <div style={{display:"flex",gap:"8px"}}>
-                      <a href={"/admin/products/" + product.id + "/edit"} style={{fontSize:"11px",fontWeight:"600",letterSpacing:"0.08em",textTransform:"uppercase",color:"#0A0A0A",textDecoration:"none",border:"1px solid #0A0A0A",padding:"8px 16px",backgroundColor:"white"}}>
+                      <Link href={"/admin/products/" + product.id + "/edit"} style={{fontSize:"11px",fontWeight:"600",letterSpacing:"0.08em",textTransform:"uppercase",color:"#0A0A0A",textDecoration:"none",border:"1px solid #0A0A0A",padding:"8px 16px",backgroundColor:"white"}}>
                         Editar
-                      </a>
+                      </Link>
                       <DeleteProductButton id={product.id} name={product.name} />
                     </div>
                   </td>

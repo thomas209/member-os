@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import { breakdown, paymentLabel } from "@/lib/payment-split";
@@ -56,9 +57,9 @@ export default async function CashHistoryDetailPage({ params }: { params: Promis
 
   return (
     <div style={{ padding: "48px", maxWidth: "900px" }}>
-      <a href="/admin/pos/cash-history" style={{ fontSize: "12px", color: "#737373", textDecoration: "none", letterSpacing: "0.06em", textTransform: "uppercase" }}>
+      <Link href="/admin/pos/cash-history" style={{ fontSize: "12px", color: "#737373", textDecoration: "none", letterSpacing: "0.06em", textTransform: "uppercase" }}>
         ← Volver a cierres de caja
-      </a>
+      </Link>
 
       <div style={{ marginTop: "12px", marginBottom: "32px" }}>
         <h1 style={{ fontSize: "24px", fontWeight: "700", letterSpacing: "-0.02em", marginBottom: "4px" }}>

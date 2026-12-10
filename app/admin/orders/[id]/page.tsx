@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import OrderActions from "./OrderActions";
@@ -51,9 +52,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       {/* Header */}
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:"40px"}}>
         <div>
-          <a href="/admin/orders" style={{fontSize:"12px",color:"#737373",textDecoration:"none",letterSpacing:"0.06em",textTransform:"uppercase"}}>
+          <Link href="/admin/orders" style={{fontSize:"12px",color:"#737373",textDecoration:"none",letterSpacing:"0.06em",textTransform:"uppercase"}}>
             ← Volver a pedidos
-          </a>
+          </Link>
           <h1 style={{fontSize:"28px",fontWeight:"700",letterSpacing:"-0.02em",marginTop:"12px",marginBottom:"4px"}}>
             Pedido #{String(order.orderNumber).padStart(4,"0")}
           </h1>

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 
 // Botonera unica para un borrador ya previsualizado: AGENDAR (horarios
@@ -78,7 +79,7 @@ export default function PublishActions({ postId, isStory, handle, beforeAction, 
   if (scheduled)
     return (
       <p style={{ color: "#16A34A", fontWeight: 600, fontSize: "13px" }}>
-        ✓ Agendad{isStory ? "a" : "o"} para el {fmtWhen(scheduled)}. Lo ves en la <a href="/admin/social">Agenda</a>.
+        ✓ Agendad{isStory ? "a" : "o"} para el {fmtWhen(scheduled)}. Lo ves en la <Link href="/admin/social">Agenda</Link>.
       </p>
     );
 

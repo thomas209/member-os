@@ -104,9 +104,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
         <div className="adm-tabs" ref={tabsRef}>
           {visibleLinks.map((l) => (
-            <a key={l.href} href={l.href} className={l.href === active ? "on" : ""}>
+            <Link key={l.href} href={l.href} className={l.href === active ? "on" : ""}>
               <AdminIcon name={l.icon} size={16} />{l.label}
-            </a>
+            </Link>
           ))}
         </div>
       </header>
@@ -125,9 +125,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <div key={g.title} className="adm-group">
               <p className="adm-group-title">{g.title}</p>
               {g.links.map((l) => (
-                <a key={l.href} href={l.href} className={l.href === active ? "on" : ""}>
+                <Link key={l.href} href={l.href} className={l.href === active ? "on" : ""}>
                   <AdminIcon name={l.icon} />{l.label}
-                </a>
+                </Link>
               ))}
             </div>
           ))}

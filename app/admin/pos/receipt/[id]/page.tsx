@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import PrintButton from "@/components/pos/PrintButton";
@@ -58,7 +59,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   return (
     <div style={{ padding: "24px", backgroundColor: "#F4F4F4", minHeight: "100vh" }}>
       <div className="no-print" style={{ maxWidth: "340px", margin: "0 auto 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <a href="/admin/pos" style={{ fontSize: "12px", color: "#737373", textDecoration: "none" }}>← Volver al POS</a>
+        <Link href="/admin/pos" style={{ fontSize: "12px", color: "#737373", textDecoration: "none" }}>← Volver al POS</Link>
         <PrintButton />
       </div>
 

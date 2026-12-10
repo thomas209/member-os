@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import ImageUpload from "@/components/admin/ImageUpload";
 import { useRouter } from "next/navigation";
@@ -85,7 +86,7 @@ export default function NewProductPage() {
   return (
     <div style={{padding:"48px",maxWidth:"800px"}}>
       <div style={{marginBottom:"32px"}}>
-        <a href="/admin/products" style={{fontSize:"12px",color:"#737373",textDecoration:"none"}}>← Productos</a>
+        <Link href="/admin/products" style={{fontSize:"12px",color:"#737373",textDecoration:"none"}}>← Productos</Link>
         <h1 style={{fontSize:"24px",fontWeight:"700",letterSpacing:"-0.02em",marginTop:"8px"}}>Nuevo producto</h1>
       </div>
 

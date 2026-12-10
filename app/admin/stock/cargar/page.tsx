@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { compressImage } from "@/components/admin/ImageUpload";
 
@@ -212,7 +213,7 @@ export default function CargarStockPage() {
 
   return (
     <div style={{ maxWidth: "560px", margin: "0 auto", padding: "20px 16px 120px" }}>
-      <a href="/admin/stock" style={{ fontSize: "12px", color: "#737373", textDecoration: "none" }}>← Stock</a>
+      <Link href="/admin/stock" style={{ fontSize: "12px", color: "#737373", textDecoration: "none" }}>← Stock</Link>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", margin: "8px 0 20px" }}>
         <h1 style={{ fontSize: "22px", fontWeight: 700, letterSpacing: "-0.02em" }}>Cargar stock</h1>
         {cargados > 0 && <span style={{ fontSize: "12px", color: "#737373" }}>{cargados} cargado{cargados === 1 ? "" : "s"}</span>}
