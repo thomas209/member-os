@@ -613,6 +613,7 @@ export default function PosPage() {
   };
 
   const toggleLector = () => {
+    if (scanning) stopScanning();
     const v = !lectorMode;
     setLectorMode(v);
     setLectorMsg("");
@@ -903,6 +904,51 @@ export default function PosPage() {
     );
   }
 
+  // Boton Escanear / camara. En modo lector va arriba (antes de los avisos y la lista de la caja).
+  const bloqueEscaneo = (
+    !scanning ? (
+          <button
+            onClick={startScanning}
+            className="pos-scan-btn"
+            style={{
+              padding: "40px",
+              fontSize: "20px",
+              fontWeight: "700",
+              backgroundColor: "#0A0A0A",
+              color: "white",
+              border: "none",
+              borderRadius: "12px",
+              cursor: "pointer",
+              marginBottom: "20px",
+            }}
+          >
+            📷 Escanear
+            {lectorMode && <span style={{ display: "block", fontSize: "12px", fontWeight: 500, opacity: 0.7, marginTop: "4px" }}>se manda a la caja de la compu</span>}
+          </button>
+        ) : (
+          <div style={{ marginBottom: "20px" }}>
+            <div id="qr-reader" className="pos-qr" style={{ width: "100%", maxWidth: "400px", borderRadius: "12px", overflow: "hidden" }} />
+            <button
+              onClick={stopScanning}
+              className="pos-stop-btn"
+              style={{
+                marginTop: "12px",
+                padding: "12px 24px",
+                fontSize: "14px",
+                fontWeight: "600",
+                backgroundColor: "white",
+                color: "#DC2626",
+                border: "1px solid #DC2626",
+                borderRadius: "8px",
+                cursor: "pointer",
+              }}
+            >
+              Detener camara
+            </button>
+          </div>
+        )
+  );
+
   // --- POS: el escaneo y la consulta de stock funcionan siempre, con o sin caja abierta.
   // Solo cobrar requiere una caja abierta. ---
   return (
@@ -978,6 +1024,8 @@ export default function PosPage() {
             </button>
           </div>
         )}
+        {/* En modo lector la camara va arriba de todo: se ve sin deslizar */}
+        {lectorMode && bloqueEscaneo}
         {lectorMode && (
           <div style={{ marginBottom: "12px" }}>
             <div style={{ backgroundColor: "#0A0A0A", color: "white", borderRadius: "8px", padding: "12px 14px", fontSize: "13px" }}>
@@ -1074,47 +1122,7 @@ export default function PosPage() {
           </div>
         )}
 
-        {!scanning ? (
-          <button
-            onClick={startScanning}
-            className="pos-scan-btn"
-            style={{
-              padding: "40px",
-              fontSize: "20px",
-              fontWeight: "700",
-              backgroundColor: "#0A0A0A",
-              color: "white",
-              border: "none",
-              borderRadius: "12px",
-              cursor: "pointer",
-              marginBottom: "20px",
-            }}
-          >
-            📷 Escanear
-            {lectorMode && <span style={{ display: "block", fontSize: "12px", fontWeight: 500, opacity: 0.7, marginTop: "4px" }}>se manda a la caja de la compu</span>}
-          </button>
-        ) : (
-          <div style={{ marginBottom: "20px" }}>
-            <div id="qr-reader" className="pos-qr" style={{ width: "100%", maxWidth: "400px", borderRadius: "12px", overflow: "hidden" }} />
-            <button
-              onClick={stopScanning}
-              className="pos-stop-btn"
-              style={{
-                marginTop: "12px",
-                padding: "12px 24px",
-                fontSize: "14px",
-                fontWeight: "600",
-                backgroundColor: "white",
-                color: "#DC2626",
-                border: "1px solid #DC2626",
-                borderRadius: "8px",
-                cursor: "pointer",
-              }}
-            >
-              Detener camara
-            </button>
-          </div>
-        )}
+        {!lectorMode && bloqueEscaneo}
 
         <input
           ref={usbScanRef}
