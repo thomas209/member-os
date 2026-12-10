@@ -618,7 +618,8 @@ export default function PosPage() {
       scanner
         .start(
           { facingMode: "environment" },
-          { fps: 10, qrbox: { width: 250, height: 250 } },
+          // Cuadro de lectura proporcional (en el celu ocupa casi todo el ancho)
+          { fps: 10, qrbox: (w: number, h: number) => { const lado = Math.floor(Math.min(w, h) * 0.75); return { width: lado, height: lado }; } },
           (decodedText: string) => {
             lookupVariant(decodedText);
           },
@@ -808,24 +809,24 @@ export default function PosPage() {
             )}
           </div>
           {cashSession ? (
-            <div style={{ display: "flex", gap: "8px" }}>
+            <div className="pos-actions" style={{ display: "flex", gap: "8px" }}>
               <button
                 onClick={openSalesModal}
                 style={{ padding: "8px 14px", fontSize: "12px", fontWeight: "600", backgroundColor: "white", color: "#0A0A0A", border: "1px solid #E8E8E8", borderRadius: "8px", cursor: "pointer" }}
               >
-                Ventas de hoy
+                <span className="pos-long">Ventas de hoy</span><span className="pos-short">🧾 Ventas</span>
               </button>
               <button
                 onClick={() => { setMovError(""); setMovOk(""); setShowMovModal(true); }}
                 style={{ padding: "8px 14px", fontSize: "12px", fontWeight: "600", backgroundColor: "white", color: "#0A0A0A", border: "1px solid #E8E8E8", borderRadius: "8px", cursor: "pointer" }}
               >
-                Retiro / gasto
+                <span className="pos-long">Retiro / gasto</span><span className="pos-short">💸 Retiro</span>
               </button>
               <button
                 onClick={openCloseModal}
                 style={{ padding: "8px 14px", fontSize: "12px", fontWeight: "600", backgroundColor: "white", color: "#0A0A0A", border: "1px solid #E8E8E8", borderRadius: "8px", cursor: "pointer" }}
               >
-                Cerrar caja
+                <span className="pos-long">Cerrar caja</span><span className="pos-short">🔒 Cerrar</span>
               </button>
             </div>
           ) : (
@@ -846,7 +847,13 @@ export default function PosPage() {
         )}
         {/* Celu / iPad como lector: este aparato manda lo que escanea a la caja de la compu */}
         {cashSession && (
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "12px" }}>
+          <div className="pos-mode-seg" role="tablist">
+            <button role="tab" aria-selected={!lectorMode} className={!lectorMode ? "on" : ""} onClick={() => lectorMode && toggleLector()}>🛒 Cobrar acá</button>
+            <button role="tab" aria-selected={lectorMode} className={lectorMode ? "on" : ""} onClick={() => !lectorMode && toggleLector()}>📱 Lector para la compu</button>
+          </div>
+        )}
+        {cashSession && (
+          <div className="pos-desktop-only" style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "12px" }}>
             <button onClick={toggleLector}
               style={{ padding: "8px 12px", fontSize: "12px", fontWeight: 600, borderRadius: "999px", cursor: "pointer", border: "1px solid " + (lectorMode ? "#0A0A0A" : "#E8E8E8"), backgroundColor: lectorMode ? "#0A0A0A" : "white", color: lectorMode ? "white" : "#0A0A0A" }}>
               📱 {lectorMode ? "Usando como lector (toca para salir)" : "Usar como lector"}
@@ -947,6 +954,48 @@ export default function PosPage() {
           </div>
         )}
 
+        {!scanning ? (
+          <button
+            onClick={startScanning}
+            className="pos-scan-btn"
+            style={{
+              padding: "40px",
+              fontSize: "20px",
+              fontWeight: "700",
+              backgroundColor: "#0A0A0A",
+              color: "white",
+              border: "none",
+              borderRadius: "12px",
+              cursor: "pointer",
+              marginBottom: "20px",
+            }}
+          >
+            📷 Escanear
+            {lectorMode && <span style={{ display: "block", fontSize: "12px", fontWeight: 500, opacity: 0.7, marginTop: "4px" }}>se manda a la caja de la compu</span>}
+          </button>
+        ) : (
+          <div style={{ marginBottom: "20px" }}>
+            <div id="qr-reader" className="pos-qr" style={{ width: "100%", maxWidth: "400px", borderRadius: "12px", overflow: "hidden" }} />
+            <button
+              onClick={stopScanning}
+              className="pos-stop-btn"
+              style={{
+                marginTop: "12px",
+                padding: "12px 24px",
+                fontSize: "14px",
+                fontWeight: "600",
+                backgroundColor: "white",
+                color: "#DC2626",
+                border: "1px solid #DC2626",
+                borderRadius: "8px",
+                cursor: "pointer",
+              }}
+            >
+              Detener camara
+            </button>
+          </div>
+        )}
+
         <input
           ref={usbScanRef}
           type="text"
@@ -958,6 +1007,7 @@ export default function PosPage() {
           autoCorrect="off"
           autoCapitalize="off"
           spellCheck={false}
+          className="pos-desktop-only"
           style={{ width: "100%", maxWidth: "400px", padding: "12px 14px", fontSize: "13px", border: "1px dashed #A3A3A3", borderRadius: "8px", boxSizing: "border-box", marginBottom: "10px", color: "#525252" }}
         />
 
@@ -997,45 +1047,6 @@ export default function PosPage() {
             </div>
           )}
         </div>
-
-        {!scanning ? (
-          <button
-            onClick={startScanning}
-            style={{
-              padding: "40px",
-              fontSize: "20px",
-              fontWeight: "700",
-              backgroundColor: "#0A0A0A",
-              color: "white",
-              border: "none",
-              borderRadius: "12px",
-              cursor: "pointer",
-              marginBottom: "20px",
-            }}
-          >
-            📷 Escanear
-          </button>
-        ) : (
-          <div style={{ marginBottom: "20px" }}>
-            <div id="qr-reader" style={{ width: "100%", maxWidth: "400px", borderRadius: "12px", overflow: "hidden" }} />
-            <button
-              onClick={stopScanning}
-              style={{
-                marginTop: "12px",
-                padding: "12px 24px",
-                fontSize: "14px",
-                fontWeight: "600",
-                backgroundColor: "white",
-                color: "#DC2626",
-                border: "1px solid #DC2626",
-                borderRadius: "8px",
-                cursor: "pointer",
-              }}
-            >
-              Detener camara
-            </button>
-          </div>
-        )}
 
         {error && (
           <p style={{ color: "#DC2626", fontSize: "14px", marginBottom: "16px", padding: "12px", backgroundColor: "#FEE2E2", borderRadius: "8px" }}>
@@ -1108,8 +1119,36 @@ export default function PosPage() {
         )}
       </div>
 
+      {/* CELU: barra fija abajo, siempre a mano del pulgar */}
+      {lectorMode ? (
+        cashSession && (
+          <div className="pos-mobile-bar">
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <p style={{ fontSize: "12px", color: cajaRemota?.online ? "#16A34A" : "#D97706", fontWeight: 600 }}>
+                {cajaRemota?.online ? "● Caja conectada" : "⚠ La compu no recibe"}
+              </p>
+              <p style={{ fontSize: "15px", fontWeight: 700 }}>
+                En la caja: {cajaRemota?.items.reduce((a, i) => a + i.qty, 0) || 0} · ${Math.round(cajaRemota?.total || 0).toLocaleString("es-AR")}
+              </p>
+            </div>
+            <button onClick={startScanning} disabled={scanning} style={{ padding: "14px 18px", fontSize: "14px", fontWeight: 700, backgroundColor: "#0A0A0A", color: "white", border: "none", borderRadius: "12px", opacity: scanning ? 0.4 : 1 }}>📷 Escanear</button>
+          </div>
+        )
+      ) : (
+        <div className="pos-mobile-bar">
+          <button onClick={() => document.getElementById("pos-carrito")?.scrollIntoView({ behavior: "smooth" })} style={{ flex: 1, minWidth: 0, textAlign: "left", background: "none", border: "none", padding: 0 }}>
+            <p style={{ fontSize: "12px", color: "#737373" }}>Carrito ({cart.reduce((a, i) => a + i.qty, 0)}) · ver ↓</p>
+            <p style={{ fontSize: "17px", fontWeight: 700 }}>${Math.round(total).toLocaleString("es-AR")}</p>
+          </button>
+          <button onClick={openPaymentModal} disabled={cart.length === 0}
+            style={{ padding: "14px 24px", fontSize: "15px", fontWeight: 700, borderRadius: "12px", border: "none", backgroundColor: cart.length ? "#0A0A0A" : "#E8E8E8", color: cart.length ? "white" : "#A3A3A3" }}>
+            Cobrar
+          </button>
+        </div>
+      )}
+
       {/* PANEL CARRITO */}
-      <div style={{ width: "380px", backgroundColor: "white", borderLeft: "1px solid #E8E8E8", display: "flex", flexDirection: "column" }} className="pos-cart-panel">
+      <div id="pos-carrito" style={{ width: "380px", backgroundColor: "white", borderLeft: "1px solid #E8E8E8", display: "flex", flexDirection: "column" }} className={"pos-cart-panel" + (lectorMode ? " pos-cart-lector" : "")}>
         <div style={{ padding: "20px", borderBottom: "1px solid #E8E8E8" }}>
           <h2 style={{ fontSize: "16px", fontWeight: "700" }}>Carrito ({cart.length})</h2>
         </div>
@@ -1689,10 +1728,30 @@ export default function PosPage() {
       )}
 
       <style>{`
+        .pos-short { display: none; }
+        .pos-mode-seg { display: none; }
+        .pos-mobile-bar { display: none; }
         @media (max-width: 768px) {
-          .pos-container { flex-direction: column; height: auto !important; min-height: 100vh; }
-          .pos-scan-panel { padding: 16px !important; }
+          .pos-container { flex-direction: column; height: auto !important; min-height: 100vh; padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+          .pos-scan-panel { padding: 16px !important; overflow: visible !important; }
           .pos-cart-panel { width: 100% !important; border-left: none !important; border-top: 1px solid #E8E8E8; }
+          .pos-cart-lector { display: none !important; }
+          .pos-desktop-only { display: none !important; }
+          /* Botones de arriba: 3 iguales, en un renglon */
+          .pos-actions { display: grid !important; grid-template-columns: repeat(3, 1fr); width: 100%; }
+          .pos-actions button { padding: 10px 6px !important; white-space: nowrap; }
+          .pos-long { display: none; }
+          .pos-short { display: inline; }
+          /* Selector de modo */
+          .pos-mode-seg { display: flex; background: #E8E8E8; border-radius: 12px; padding: 4px; gap: 4px; margin-bottom: 12px; }
+          .pos-mode-seg button { flex: 1; padding: 10px 6px; border: none; border-radius: 9px; background: transparent; font-size: 13px; font-weight: 600; color: #525252; cursor: pointer; }
+          .pos-mode-seg button.on { background: white; color: #0A0A0A; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+          /* Camara: boton y visor grandes */
+          .pos-scan-btn { padding: 28px !important; font-size: 22px !important; border-radius: 16px !important; }
+          .pos-qr { max-width: none !important; border-radius: 16px !important; }
+          .pos-stop-btn { width: 100%; padding: 14px !important; }
+          /* Barra fija abajo */
+          .pos-mobile-bar { display: flex; align-items: center; gap: 12px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; background: rgba(255,255,255,.97); border-top: 1px solid #E8E8E8; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 16px rgba(0,0,0,.06); }
         }
         @keyframes scanFlash {
           0% { background-color: #DCFCE7; box-shadow: 0 0 0 2px #16A34A; }
