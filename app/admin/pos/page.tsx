@@ -60,6 +60,40 @@ function extractScannedVariantId(rawCode: string): string {
   }
 }
 
+// "Bip" al escanear (Web Audio, sin archivos). El navegador solo deja sonar despues de
+// un toque del usuario: por eso se "desbloquea" al tocar Escanear / Recibir.
+let audioCtx: AudioContext | null = null;
+function desbloquearSonido() {
+  try {
+    const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
+    if (!AC) return;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  } catch {}
+}
+function bip(ok = true) {
+  try {
+    desbloquearSonido();
+    const ctx = audioCtx;
+    if (ctx) {
+      const tonos = ok ? [{ f: 1760, t: 0, d: 0.09 }] : [{ f: 330, t: 0, d: 0.12 }, { f: 247, t: 0.16, d: 0.18 }];
+      for (const { f, t, d } of tonos) {
+        const osc = ctx.createOscillator();
+        const vol = ctx.createGain();
+        osc.type = ok ? "sine" : "square";
+        osc.frequency.value = f;
+        vol.gain.setValueAtTime(0.0001, ctx.currentTime + t);
+        vol.gain.exponentialRampToValueAtTime(ok ? 0.35 : 0.2, ctx.currentTime + t + 0.01);
+        vol.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + d);
+        osc.connect(vol).connect(ctx.destination);
+        osc.start(ctx.currentTime + t);
+        osc.stop(ctx.currentTime + t + d + 0.02);
+      }
+    }
+    navigator.vibrate?.(ok ? 60 : [80, 60, 80]);
+  } catch {}
+}
+
 // Codigo unico por cobro (crypto.randomUUID no existe en http sin https, ej. probando por wifi).
 function nuevoCodigo() {
   try { if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID(); } catch {}
@@ -351,12 +385,12 @@ export default function PosPage() {
       try {
         const res = await fetch("/api/admin/pos/remote-scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ variantId }) });
         const data = await res.json();
-        if (!res.ok) { setLectorMsg(""); setError(data.error || "No se pudo enviar a la caja"); return; }
+        if (!res.ok) { setLectorMsg(""); setError(data.error || "No se pudo enviar a la caja"); bip(false); return; }
         setLectorMsg("✓ Enviado a la caja: " + data.name + " · talle " + data.size);
         setLectorLast({ variantId: data.variantId, name: data.name, size: data.size, stock: data.stock, allVariants: data.allVariants || [] });
         refrescarCajaRemota();
         setScanFlash((n) => n + 1);
-        try { navigator.vibrate?.(80); } catch {}
+        bip(true);
       } catch {
         setLectorMsg("");
         setError("Error de conexión");
@@ -376,6 +410,7 @@ export default function PosPage() {
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "Producto no encontrado");
+        bip(false);
         setLoading(false);
         return;
       }
@@ -389,6 +424,7 @@ export default function PosPage() {
         return [...prev, item];
       });
       setScanFlash((n) => n + 1);
+      bip(true);
       usbScanRef.current?.focus();
     } catch {
       setError("Error de conexion");
@@ -511,6 +547,7 @@ export default function PosPage() {
     try { localStorage.setItem("memberos.pos.lector", v ? "1" : "0"); if (v) localStorage.setItem("memberos.pos.recibir", "0"); } catch {}
   };
   const toggleRecibir = () => {
+    desbloquearSonido();
     const v = !recibirCelu;
     setRecibirCelu(v);
     if (v) setLectorMode(false);
@@ -601,6 +638,7 @@ export default function PosPage() {
   };
 
   const startScanning = async () => {
+    desbloquearSonido();
     setError("");
     setScanning(true);
   };
