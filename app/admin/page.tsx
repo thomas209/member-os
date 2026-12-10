@@ -5,5 +5,5 @@ import { redirect } from "next/navigation";
 // directo a /admin/orders alcanza: si no hay sesion, redirige a login;
 // si la hay, entra directo al panel de pedidos.
 export default function AdminIndexPage() {
-  redirect("/admin/orders");
+  redirect("/admin/inicio");
 }

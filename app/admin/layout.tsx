@@ -6,74 +6,73 @@ import { signOut } from "next-auth/react";
 import AdminIcon from "@/components/admin/AdminIcon";
 import NotificationBell from "@/components/admin/NotificationBell";
 
-type NavLink = { href: string; label: string; icon: string };
-type NavGroup = { title: string; links: NavLink[] };
+// Menu ordenado por secciones: el menu muestra solo la seccion y, adentro, las
+// pestañas de arriba llevan a cada pantalla (ej. Productos > Marcas > Categorias).
+type Tab = { href: string; label: string };
+type Section = { href: string; label: string; icon: string; tabs: Tab[] };
 
-// Modulo de redes e IA: los links solo aparecen si esta prendido.
+// Modulo de redes e IA: solo si esta prendido.
 const socialOn = process.env.NEXT_PUBLIC_FEATURE_SOCIAL === "true";
 
-const groups: NavGroup[] = [
-  { title: "Ventas", links: [
-    { href: "/admin/orders", label: "Pedidos", icon: "bolsa" },
-    { href: "/admin/customers", label: "Clientes", icon: "gente" },
-    { href: "/admin/campaigns", label: "Campañas", icon: "enviar" },
+const SECTIONS: Section[] = [
+  { href: "/admin/inicio", label: "Inicio", icon: "tablero", tabs: [{ href: "/admin/inicio", label: "Hoy" }] },
+  { href: "/admin/orders", label: "Pedidos", icon: "bolsa", tabs: [{ href: "/admin/orders", label: "Pedidos" }] },
+  { href: "/admin/pos", label: "Caja", icon: "qr", tabs: [
+    { href: "/admin/pos", label: "Caja" },
+    { href: "/admin/pos/cash-history", label: "Cierres" },
   ]},
-  ...(socialOn ? [{ title: "Marketing", links: [
-    { href: "/admin/social", label: "Community manager", icon: "calendario" },
-    { href: "/admin/social/inbox", label: "Mensajes", icon: "chat" },
-    { href: "/admin/social/comentarios", label: "Comentarios", icon: "regalo" },
-    { href: "/admin/social/referencia", label: "Desde un ejemplo", icon: "brillo" },
-    { href: "/admin/social/crear", label: "Crear a mano", icon: "lapiz" },
+  { href: "/admin/products", label: "Productos", icon: "etiqueta", tabs: [
+    { href: "/admin/products", label: "Productos" },
+    { href: "/admin/brands", label: "Marcas" },
+    { href: "/admin/categories", label: "Categorías" },
+  ]},
+  { href: "/admin/stock", label: "Stock", icon: "caja", tabs: [
+    { href: "/admin/stock", label: "Stock" },
+    { href: "/admin/stock/cargar", label: "Cargar stock" },
+    { href: "/admin/labels", label: "Etiquetas" },
+  ]},
+  { href: "/admin/customers", label: "Clientes", icon: "gente", tabs: [
+    { href: "/admin/customers", label: "Clientes" },
+    { href: "/admin/campaigns", label: "Campañas" },
+  ]},
+  ...(socialOn ? [{ href: "/admin/social", label: "Redes", icon: "calendario", tabs: [
+    { href: "/admin/social", label: "Agenda" },
+    { href: "/admin/social/inbox", label: "Mensajes" },
+    { href: "/admin/social/comentarios", label: "Comentarios" },
+    { href: "/admin/social/referencia", label: "Desde un ejemplo" },
+    { href: "/admin/social/crear", label: "Crear a mano" },
   ]}] : []),
-  { title: "Catálogo", links: [
-    { href: "/admin/products", label: "Productos", icon: "etiqueta" },
-    { href: "/admin/brands", label: "Marcas", icon: "estrella" },
-    { href: "/admin/categories", label: "Categorías", icon: "tablero" },
-    { href: "/admin/stock", label: "Stock", icon: "caja" },
-    { href: "/admin/stock/cargar", label: "Cargar stock", icon: "caja" },
-  ]},
-  { title: "Punto de venta", links: [
-    { href: "/admin/pos", label: "Escanear", icon: "qr" },
-    { href: "/admin/labels", label: "Etiquetas", icon: "impresora" },
-    { href: "/admin/pos/cash-history", label: "Cierres de caja", icon: "dinero" },
-  ]},
-  { title: "Ajustes", links: [
-    { href: "/admin/usuarios", label: "Usuarios", icon: "gente" },
+  { href: "/admin/usuarios", label: "Usuarios", icon: "estrella", tabs: [{ href: "/admin/usuarios", label: "Usuarios" }] },
+];
+
+// Vendedoras: caja y carga de stock (el middleware bloquea el resto igual).
+const VENDEDORA_SECTIONS: Section[] = [
+  { href: "/admin/pos", label: "Caja", icon: "qr", tabs: [{ href: "/admin/pos", label: "Caja" }] },
+  { href: "/admin/stock/cargar", label: "Stock", icon: "caja", tabs: [
+    { href: "/admin/stock/cargar", label: "Cargar stock" },
+    { href: "/admin/labels", label: "Etiquetas" },
   ]},
 ];
 
-// Vendedoras: solo la caja (el middleware bloquea el resto igual).
-const vendedoraGroups: NavGroup[] = [
-  { title: "Punto de venta", links: [{ href: "/admin/pos", label: "Caja", icon: "qr" }] },
-  { title: "Stock", links: [
-    { href: "/admin/stock/cargar", label: "Cargar stock", icon: "caja" },
-    { href: "/admin/labels", label: "Etiquetas", icon: "impresora" },
-  ]},
-];
-
-const allLinks = groups.flatMap((g) => g.links);
-
-// Secciones livianas que se precargan de fondo apenas se abre el panel, para que
-// tocarlas en el menu sea instantaneo (como el panel de Patri). Las pesadas o que
-// llaman a servicios externos (Etiquetas genera todos los QR; Redes/IA) no.
+// Secciones livianas que se precargan de fondo, para que tocarlas sea instantaneo.
+// Las pesadas o que llaman a servicios externos (Etiquetas genera todos los QR; Redes/IA) no.
 const PRECARGAR = new Set([
-  "/admin/orders", "/admin/customers", "/admin/products", "/admin/stock",
+  "/admin/inicio", "/admin/orders", "/admin/customers", "/admin/products", "/admin/stock",
   "/admin/brands", "/admin/categories", "/admin/pos", "/admin/pos/cash-history", "/admin/usuarios",
 ]);
 
-// La seccion activa es el link mas largo que coincide con la ruta
-// (asi /admin/social/inbox marca "Mensajes" y no "Community manager").
-function activeHref(pathname: string) {
-  let best = "";
-  for (const l of allLinks) {
-    if ((pathname === l.href || pathname.startsWith(l.href + "/")) && l.href.length > best.length) best = l.href;
+// Pestaña activa = la de href mas largo que coincide con la ruta
+// (asi /admin/stock/cargar marca "Cargar stock" y no "Stock").
+function activos(pathname: string, sections: Section[]) {
+  let tab = "", section: Section | null = null;
+  for (const s of sections) for (const t of s.tabs) {
+    if ((pathname === t.href || pathname.startsWith(t.href + "/")) && t.href.length > tab.length) { tab = t.href; section = s; }
   }
-  return best;
+  return { tab, section };
 }
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "";
-  const active = activeHref(pathname);
   const tabsRef = useRef<HTMLDivElement>(null);
   const [role, setRole] = useState<string | null>(null);
   const [userName, setUserName] = useState("");
@@ -107,8 +106,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   // Cambiar de usuario en la compu del local (ej. Agostina -> Mia).
   const salir = () => signOut({ callbackUrl: "/admin/login" });
-  const visibleGroups = role === "VENDEDOR" ? vendedoraGroups : groups;
-  const visibleLinks = visibleGroups.flatMap((g) => g.links);
+  const sections = role === "VENDEDOR" ? VENDEDORA_SECTIONS : SECTIONS;
+  const { tab: activeTab, section: activeSection } = activos(pathname, sections);
+  const active = activeSection?.href || "";
+  const tabsVisibles = activeSection && activeSection.tabs.length > 1 ? activeSection.tabs : null;
 
   // En el celu, la pestaña activa queda a la vista en la barra deslizable.
   useEffect(() => {
@@ -135,7 +136,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
         </div>
         <div className="adm-tabs" ref={tabsRef}>
-          {visibleLinks.map((l) => (
+          {sections.map((l) => (
             <Link key={l.href} href={l.href} prefetch={PRECARGAR.has(l.href) ? true : undefined} className={l.href === active ? "on" : ""}>
               <AdminIcon name={l.icon} size={16} />{l.label}
             </Link>
@@ -153,15 +154,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           {role && role !== "VENDEDOR" && <NotificationBell />}
         </div>
         <nav>
-          {visibleGroups.map((g) => (
-            <div key={g.title} className="adm-group">
-              <p className="adm-group-title">{g.title}</p>
-              {g.links.map((l) => (
-                <Link key={l.href} href={l.href} prefetch={PRECARGAR.has(l.href) ? true : undefined} className={l.href === active ? "on" : ""}>
-                  <AdminIcon name={l.icon} />{l.label}
-                </Link>
-              ))}
-            </div>
+          {sections.map((l) => (
+            <Link key={l.href} href={l.href} prefetch={PRECARGAR.has(l.href) ? true : undefined} className={l.href === active ? "on" : ""}>
+              <AdminIcon name={l.icon} />{l.label}
+            </Link>
           ))}
         </nav>
         {role !== "VENDEDOR" && <Link href="/" className="adm-side-store"><AdminIcon name="tienda" size={16} />Ver tienda</Link>}
@@ -170,7 +166,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </button>
       </aside>
 
-      <main className="adm-main">{children}</main>
+      <main className={"adm-main" + (tabsVisibles ? " adm-has-tabs" : "")}>
+        {/* Pestañas de la seccion (ej. Productos · Marcas · Categorías) */}
+        {tabsVisibles && (
+          <div className="adm-subtabs">
+            {tabsVisibles.map((t) => (
+              <Link key={t.href} href={t.href} prefetch={PRECARGAR.has(t.href) ? true : undefined} className={t.href === activeTab ? "on" : ""}>{t.label}</Link>
+            ))}
+          </div>
+        )}
+        {children}
+      </main>
 
       <style>{`
         .adm{display:flex;min-height:100vh;background:#F4F4F4}
@@ -189,6 +195,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         .adm-side-store{display:flex;align-items:center;gap:8px;padding:12px;margin-top:8px;border-top:1px solid #262626;font-size:13px;color:#737373;text-decoration:none}
         .adm-side-store:hover{color:#fff}
         .adm-main{flex:1;min-width:0;overflow-x:hidden}
+        .adm-subtabs{display:flex;gap:6px;padding:14px 24px 0;overflow-x:auto;scrollbar-width:none}
+        .adm-subtabs::-webkit-scrollbar{display:none}
+        .adm-subtabs a{flex:none;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600;color:#525252;text-decoration:none;background:#fff;border:1px solid #E8E8E8}
+        .adm-subtabs a.on{background:#0A0A0A;color:#fff;border-color:#0A0A0A}
+        /* La caja ocupa toda la altura: le restamos la barra de pestañas */
+        .adm-has-tabs .pos-container{height:calc(100vh - 50px) !important}
         .adm-top{display:none}
 
         /* Tarjetas redondeadas (las usan Pedidos, Productos y Clientes) */

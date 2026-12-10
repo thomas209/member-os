@@ -21,7 +21,7 @@ export default function LoginPage() {
       setError("Email o password incorrecto");
       setLoading(false);
     } else {
-      router.push("/admin/orders");
+      router.push("/admin/inicio");
     }
   };
 
