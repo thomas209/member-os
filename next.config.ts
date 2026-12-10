@@ -16,6 +16,10 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     missingSuspenseWithCSRBailout: false,
+    // Panel: una seccion ya cargada (o precargada desde el menu) se reusa 30 s
+    // al volver a ella, asi cambiar de seccion es instantaneo. Despues de 30 s
+    // se vuelve a pedir al servidor. Guardar algo (router.refresh) la actualiza igual.
+    staleTimes: { dynamic: 30 },
   },
 };
 

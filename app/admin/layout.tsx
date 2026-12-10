@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import AdminIcon from "@/components/admin/AdminIcon";
@@ -53,6 +53,14 @@ const vendedoraGroups: NavGroup[] = [
 
 const allLinks = groups.flatMap((g) => g.links);
 
+// Secciones livianas que se precargan de fondo apenas se abre el panel, para que
+// tocarlas en el menu sea instantaneo (como el panel de Patri). Las pesadas o que
+// llaman a servicios externos (Etiquetas genera todos los QR; Redes/IA) no.
+const PRECARGAR = new Set([
+  "/admin/orders", "/admin/customers", "/admin/products", "/admin/stock",
+  "/admin/brands", "/admin/categories", "/admin/pos", "/admin/pos/cash-history", "/admin/usuarios",
+]);
+
 // La seccion activa es el link mas largo que coincide con la ruta
 // (asi /admin/social/inbox marca "Mensajes" y no "Community manager").
 function activeHref(pathname: string) {
@@ -73,6 +81,30 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   useEffect(() => {
     fetch("/api/admin/me").then((r) => (r.ok ? r.json() : null)).then((d) => { setRole(d?.role ?? null); setUserName(d?.name || ""); }).catch(() => {});
   }, []);
+  // Las secciones se recuerdan 30 s (next.config staleTimes) para que el menu sea
+  // instantaneo. Para no mostrar nunca un dato viejo: cada vez que el panel GUARDA algo
+  // (POST/PATCH/PUT/DELETE a /api/...), se olvida lo recordado y se vuelve a pedir.
+  const router = useRouter();
+  useEffect(() => {
+    const w = window as any;
+    if (w.__memberosFetchPatched) return;
+    w.__memberosFetchPatched = true;
+    const original = window.fetch.bind(window);
+    let t: any = null;
+    window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const res = await original(input, init);
+      try {
+        const metodo = (init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (metodo !== "GET" && metodo !== "HEAD" && res.ok && /\/api\//.test(url) && !/remote-scan|notifications/.test(url)) {
+          clearTimeout(t);
+          t = setTimeout(() => router.refresh(), 300);
+        }
+      } catch {}
+      return res;
+    };
+  }, [router]);
+
   // Cambiar de usuario en la compu del local (ej. Agostina -> Mia).
   const salir = () => signOut({ callbackUrl: "/admin/login" });
   const visibleGroups = role === "VENDEDOR" ? vendedoraGroups : groups;
@@ -104,7 +136,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
         <div className="adm-tabs" ref={tabsRef}>
           {visibleLinks.map((l) => (
-            <Link key={l.href} href={l.href} className={l.href === active ? "on" : ""}>
+            <Link key={l.href} href={l.href} prefetch={PRECARGAR.has(l.href) ? true : undefined} className={l.href === active ? "on" : ""}>
               <AdminIcon name={l.icon} size={16} />{l.label}
             </Link>
           ))}
@@ -125,7 +157,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <div key={g.title} className="adm-group">
               <p className="adm-group-title">{g.title}</p>
               {g.links.map((l) => (
-                <Link key={l.href} href={l.href} className={l.href === active ? "on" : ""}>
+                <Link key={l.href} href={l.href} prefetch={PRECARGAR.has(l.href) ? true : undefined} className={l.href === active ? "on" : ""}>
                   <AdminIcon name={l.icon} />{l.label}
                 </Link>
               ))}
