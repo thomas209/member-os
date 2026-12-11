@@ -81,7 +81,7 @@ export default function PantallaCliente() {
   } else if (items.length === 0) {
     contenido = (
       // Inicio: video de la seccion Encargos de la web (como si alguien la usara en el iPad), en loop.
-      // El logo ya viene animado dentro del video. Fondo negro puro (igual que el video).
+      // El logo ya viene animado dentro del video. Fondo blanco (igual que el video).
       <div className="pc-inicio pc-fade" key="bienvenida">
         <video className="pc-video" src="/pantalla/encargos.mp4" autoPlay muted loop playsInline preload="auto" />
       </div>
@@ -178,7 +178,7 @@ export default function PantallaCliente() {
         .pc-label { font-size: 20px; color: #737373; margin: 0 0 6px; }
         .pc-alias { font-family: var(--font-price), 'Helvetica Neue', Arial, sans-serif; font-weight: 600; font-size: clamp(40px, 4.6vw, 60px);
                     letter-spacing: -0.02em; margin: 0; line-height: 1.05; word-break: break-all; color: #0A0A0A; }
-        .pc-inicio { position: absolute; inset: 0; background: #000000; }
+        .pc-inicio { position: absolute; inset: 0; background: #FFFFFF; }
         .pc-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
         .pc-pie { position: absolute; left: 0; right: 0; bottom: 30px; display: flex; align-items: center; justify-content: center; gap: 14px;
                   animation: pcSubIn 1.2s cubic-bezier(.16,1,.3,1) .4s both; }
