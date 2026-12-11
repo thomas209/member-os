@@ -84,38 +84,38 @@ export default function PantallaCliente() {
     );
   } else {
     contenido = (
+      // Mismo estilo que el resumen del checkout de la web ("Tu pedido"), en grande para el iPad
       <div className="pc-venta pc-fade" key="venta">
-        <div className="pc-lista">
-          <p className="pc-titulo">Tu compra · {prendas} {prendas === 1 ? "prenda" : "prendas"}</p>
-          {items.map((i, k) => (
-            <div className="pc-item" key={k}>
-              <div className="pc-foto">{i.image ? <img src={i.image} alt="" /> : null}</div>
-              <div className="pc-info">
-                <p className="pc-nombre">{i.name}</p>
-                <p className="pc-talle">Talle {i.size}{i.qty > 1 ? " · " + i.qty + " unidades" : ""}</p>
+        <div className="pc-card pc-pedido">
+          <p className="pc-h">Tu pedido <span className="pc-n">{prendas}</span></p>
+          <div className="pc-items">
+            {items.map((i) => (
+              <div className="pc-item" key={i.name + "|" + i.size}>
+                <div className="pc-foto">{i.image ? <img src={i.image} alt="" /> : null}</div>
+                <div className="pc-info">
+                  <p className="pc-nombre">{i.name}</p>
+                  <p className="pc-talle">Talle {i.size} · {i.qty} {i.qty === 1 ? "unidad" : "unidades"}</p>
+                </div>
+                <p className="pc-precio precio">{$(i.price * i.qty)}</p>
               </div>
-              <p className="pc-precio">{$(i.price * i.qty)}</p>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-        <div className="pc-lado">
+        <div className="pc-card pc-lado">
           {transferencia > 0 ? (
             <div className="pc-transfer">
-              <p className="pc-titulo">Transferí a este alias</p>
+              <p className="pc-h">Transferencia</p>
+              <p className="pc-label">Alias</p>
               <p className="pc-alias">{ALIAS}</p>
-              <p className="pc-monto-label">Monto</p>
-              <p className="pc-monto">{$(transferencia)}</p>
+              <div className="pc-sep" />
+              <div className="pc-fila pc-fila-total"><span>Monto</span><span className="precio">{$(transferencia)}</span></div>
             </div>
           ) : (
             <div className="pc-totales">
-              {e!.descuento > 0 && (
-                <>
-                  <div className="pc-fila"><span>Subtotal</span><span>{$(e!.subtotal)}</span></div>
-                  <div className="pc-fila"><span>Descuento</span><span>−{$(e!.descuento)}</span></div>
-                </>
-              )}
-              <p className="pc-monto-label">Total</p>
-              <p className="pc-total">{$(e!.total)}</p>
+              <div className="pc-fila"><span>Subtotal</span><span>{$(e!.subtotal)}</span></div>
+              {e!.descuento > 0 && <div className="pc-fila"><span>Descuento</span><span>−{$(e!.descuento)}</span></div>}
+              <div className="pc-sep" />
+              <div className="pc-fila pc-fila-total"><span>Total</span><span className="precio">{$(e!.total)}</span></div>
             </div>
           )}
         </div>
@@ -147,24 +147,31 @@ export default function PantallaCliente() {
         .pc-marca { position: absolute; bottom: 48px; left: 0; right: 0; margin: 0 auto; width: min(18vw, 130px); height: auto;
                     object-fit: contain; opacity: .35; animation: pcIn .8s ease-out 1.2s both; }
         .pc-sub { font-size: 16px; letter-spacing: 0.2em; text-transform: uppercase; color: #737373; margin: 16px 0 0; }
-        .pc-venta { height: 100%; display: grid; grid-template-columns: 1fr 42%; }
-        .pc-lista { padding: 40px; overflow-y: auto; }
-        .pc-titulo { font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #737373; margin: 0 0 20px; }
-        .pc-item { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid #E8E8E8; }
-        .pc-foto { width: 72px; height: 72px; flex-shrink: 0; background: #F4F4F4; overflow: hidden; }
+        /* Venta: como el resumen del checkout (fondo #F5F5F7, bordes redondeados), escalado para iPad */
+        .pc-venta { height: 100%; box-sizing: border-box; padding: 32px; display: grid; grid-template-columns: 1fr 40%; gap: 24px; }
+        .pc-card { background: #F5F5F7; border-radius: 28px; padding: 36px; min-height: 0; box-sizing: border-box; }
+        .pc-pedido { display: flex; flex-direction: column; }
+        .pc-h { font-family: var(--font-price), 'Helvetica Neue', Arial, sans-serif; font-weight: 600; font-size: 30px; letter-spacing: -0.02em;
+                margin: 0 0 28px; display: flex; align-items: center; gap: 12px; color: #0A0A0A; }
+        .pc-n { display: inline-grid; place-items: center; min-width: 32px; height: 32px; border-radius: 999px; background: #0A0A0A; color: #FFF;
+                font-family: var(--font-inter), sans-serif; font-size: 16px; font-weight: 600; letter-spacing: 0; padding: 0 9px; box-sizing: border-box; }
+        .pc-items { display: flex; flex-direction: column; gap: 22px; overflow-y: auto; min-height: 0; }
+        .pc-item { display: flex; gap: 20px; align-items: center; animation: pcIn .3s ease-out both; }
+        .pc-foto { width: 112px; height: 140px; background: #FFFFFF; border-radius: 18px; flex-shrink: 0; overflow: hidden; }
         .pc-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
         .pc-info { flex: 1; min-width: 0; }
-        .pc-nombre { font-size: 18px; font-weight: 600; margin: 0; }
-        .pc-talle { font-size: 14px; color: #737373; margin: 4px 0 0; }
-        .pc-precio { font-size: 18px; font-weight: 700; margin: 0; white-space: nowrap; }
-        .pc-lado { background: #0A0A0A; color: #FFFFFF; display: flex; align-items: center; justify-content: center; padding: 40px; }
-        .pc-lado .pc-titulo { color: #A3A3A3; }
+        .pc-nombre { font-size: 24px; font-weight: 500; margin: 0; line-height: 1.2; }
+        .pc-talle { font-size: 20px; color: #737373; margin: 6px 0 0; }
+        .pc-precio { font-size: 24px; margin: 0; white-space: nowrap; }
+        .pc-lado { display: flex; flex-direction: column; justify-content: center; }
         .pc-totales, .pc-transfer { width: 100%; }
-        .pc-fila { display: flex; justify-content: space-between; font-size: 18px; color: #D1D1D1; padding: 6px 0; }
-        .pc-monto-label { font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #A3A3A3; margin: 24px 0 4px; }
-        .pc-total { font-size: clamp(44px, 6.5vw, 88px); font-weight: 800; letter-spacing: -0.03em; margin: 0; line-height: 1; }
-        .pc-alias { font-size: clamp(36px, 5.5vw, 72px); font-weight: 800; letter-spacing: -0.01em; margin: 0; word-break: break-all; line-height: 1.05; }
-        .pc-monto { font-size: clamp(32px, 4.5vw, 56px); font-weight: 800; margin: 0; }
+        .pc-fila { display: flex; justify-content: space-between; align-items: baseline; font-size: 22px; color: #737373; padding: 6px 0; }
+        .pc-sep { height: 1px; background: rgba(10,10,10,.08); margin: 18px 0; }
+        .pc-fila-total { color: #0A0A0A; font-size: 26px; font-weight: 500; }
+        .pc-fila-total .precio { font-size: clamp(40px, 4.6vw, 60px); line-height: 1; }
+        .pc-label { font-size: 20px; color: #737373; margin: 0 0 6px; }
+        .pc-alias { font-family: var(--font-price), 'Helvetica Neue', Arial, sans-serif; font-weight: 600; font-size: clamp(40px, 4.6vw, 60px);
+                    letter-spacing: -0.02em; margin: 0; line-height: 1.05; word-break: break-all; color: #0A0A0A; }
         .pc-logo-wrap { position: relative; animation: pcLogoIn 1.4s cubic-bezier(.2,.7,.2,1) both, pcRespira 6s ease-in-out 1.4s infinite; }
         .pc-brillo { position: absolute; inset: 0; pointer-events: none;
           -webkit-mask: url(${LOGO_URL}) center / contain no-repeat; mask: url(${LOGO_URL}) center / contain no-repeat;
@@ -181,7 +188,7 @@ export default function PantallaCliente() {
         }
         @media (max-width: 820px) and (orientation: portrait) {
           .pc-venta { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
-          .pc-lado { padding: 32px; }
+          .pc-lado { padding: 28px; }
         }
       `}</style>
     </main>
