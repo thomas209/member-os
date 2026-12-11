@@ -80,12 +80,14 @@ export default function PantallaCliente() {
     );
   } else if (items.length === 0) {
     contenido = (
-      <div className="pc-centro pc-fade" key="bienvenida">
-        {/* Estilo Apple: el logo aparece una sola vez, suave, y queda quieto. Nada mas se mueve. */}
-        <div className="pc-logo-wrap">
-          <img src={LOGO_URL} alt="Member Club" className="pc-logo" />
+      // Inicio: video de la seccion Encargos de la web (como si alguien la usara en el iPad), en loop.
+      // Abajo, chiquito, el logo en blanco. Si el video no carga queda fondo negro con el logo.
+      <div className="pc-inicio pc-fade" key="bienvenida">
+        <video className="pc-video" src="/pantalla/encargos.mp4" autoPlay muted loop playsInline preload="auto" />
+        <div className="pc-pie">
+          <img src={LOGO_URL} alt="Member Club" className="pc-pie-logo" />
+          <span className="pc-pie-txt">Pinamar, Argentina</span>
         </div>
-        <p className="pc-sub pc-sub-in">Pinamar, Argentina</p>
       </div>
     );
   } else {
@@ -180,6 +182,12 @@ export default function PantallaCliente() {
         .pc-label { font-size: 20px; color: #737373; margin: 0 0 6px; }
         .pc-alias { font-family: var(--font-price), 'Helvetica Neue', Arial, sans-serif; font-weight: 600; font-size: clamp(40px, 4.6vw, 60px);
                     letter-spacing: -0.02em; margin: 0; line-height: 1.05; word-break: break-all; color: #0A0A0A; }
+        .pc-inicio { position: absolute; inset: 0; background: #0A0A0A; }
+        .pc-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+        .pc-pie { position: absolute; left: 0; right: 0; bottom: 30px; display: flex; align-items: center; justify-content: center; gap: 14px;
+                  animation: pcSubIn 1.2s cubic-bezier(.16,1,.3,1) .4s both; }
+        .pc-pie-logo { height: 22px; width: auto; filter: invert(1); opacity: .9; }
+        .pc-pie-txt { font-size: 14px; color: rgba(255,255,255,.45); letter-spacing: -0.01em; }
         .pc-logo-wrap { animation: pcLogoIn 1.6s cubic-bezier(.16,1,.3,1) .15s both; }
         .pc-sub-in { animation: pcSubIn 1.2s cubic-bezier(.16,1,.3,1) .7s both; }
         @keyframes pcLogoIn { from { opacity: 0; transform: translateY(12px) scale(.985); } to { opacity: 1; transform: none; } }
