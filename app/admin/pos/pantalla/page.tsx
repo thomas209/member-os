@@ -81,10 +81,9 @@ export default function PantallaCliente() {
   } else if (items.length === 0) {
     contenido = (
       <div className="pc-centro pc-fade" key="bienvenida">
-        {/* Logo animado: entra desenfocado, queda "respirando" y cada tanto le pasa un brillo */}
+        {/* Estilo Apple: el logo aparece una sola vez, suave, y queda quieto. Nada mas se mueve. */}
         <div className="pc-logo-wrap">
           <img src={LOGO_URL} alt="Member Club" className="pc-logo" />
-          <span className="pc-brillo" aria-hidden="true" />
         </div>
         <p className="pc-sub pc-sub-in">Pinamar, Argentina</p>
       </div>
@@ -155,7 +154,7 @@ export default function PantallaCliente() {
                       animation: pcIn .6s ease-out 1s both; }
         .pc-marca { position: absolute; bottom: 48px; left: 0; right: 0; margin: 0 auto; width: min(18vw, 130px); height: auto;
                     object-fit: contain; opacity: .35; animation: pcIn .8s ease-out 1.2s both; }
-        .pc-sub { font-size: 16px; letter-spacing: 0.2em; text-transform: uppercase; color: #737373; margin: 16px 0 0; }
+        .pc-sub { font-size: clamp(17px, 1.7vw, 21px); letter-spacing: -0.01em; color: #86868B; margin: 28px 0 0; font-weight: 400; }
         /* Venta: como el resumen del checkout (fondo #F5F5F7, bordes redondeados), escalado para iPad */
         .pc-venta { height: 100%; box-sizing: border-box; padding: 32px; display: grid; grid-template-columns: 1fr 40%; gap: 24px; }
         .pc-card { background: #F5F5F7; border-radius: 28px; padding: 36px; min-height: 0; box-sizing: border-box; }
@@ -181,18 +180,12 @@ export default function PantallaCliente() {
         .pc-label { font-size: 20px; color: #737373; margin: 0 0 6px; }
         .pc-alias { font-family: var(--font-price), 'Helvetica Neue', Arial, sans-serif; font-weight: 600; font-size: clamp(40px, 4.6vw, 60px);
                     letter-spacing: -0.02em; margin: 0; line-height: 1.05; word-break: break-all; color: #0A0A0A; }
-        .pc-logo-wrap { position: relative; animation: pcLogoIn 1.4s cubic-bezier(.2,.7,.2,1) both, pcRespira 6s ease-in-out 1.4s infinite; }
-        .pc-brillo { position: absolute; inset: 0; pointer-events: none;
-          -webkit-mask: url(${LOGO_URL}) center / contain no-repeat; mask: url(${LOGO_URL}) center / contain no-repeat;
-          background: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.9) 50%, transparent 65%);
-          background-size: 300% 100%; background-position: 150% 0;
-          animation: pcBrillo 7s ease-in-out 1.8s infinite; }
-        .pc-sub-in { animation: pcIn .8s ease-out .9s both; }
-        @keyframes pcLogoIn { from { opacity: 0; transform: scale(.92); filter: blur(14px); } to { opacity: 1; transform: none; filter: blur(0); } }
-        @keyframes pcRespira { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
-        @keyframes pcBrillo { 0% { background-position: 150% 0; } 25%, 100% { background-position: -50% 0; } }
+        .pc-logo-wrap { animation: pcLogoIn 1.6s cubic-bezier(.16,1,.3,1) .15s both; }
+        .pc-sub-in { animation: pcSubIn 1.2s cubic-bezier(.16,1,.3,1) .7s both; }
+        @keyframes pcLogoIn { from { opacity: 0; transform: translateY(12px) scale(.985); } to { opacity: 1; transform: none; } }
+        @keyframes pcSubIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
         @media (prefers-reduced-motion: reduce) {
-          .pc-logo-wrap, .pc-brillo, .pc-sub-in, .pc-fade, .pc-gracias, .pc-comprobante, .pc-detalle, .pc-marca { animation: none !important; }
+          .pc-logo-wrap, .pc-sub-in, .pc-fade, .pc-gracias, .pc-comprobante, .pc-detalle, .pc-marca { animation: none !important; }
           .pc-check-circulo, .pc-check-tilde { animation: none !important; stroke-dashoffset: 0; }
         }
         @media (max-width: 820px) and (orientation: portrait) {
