@@ -69,8 +69,12 @@ export default function PantallaCliente() {
   } else if (items.length === 0) {
     contenido = (
       <div className="pc-centro pc-fade" key="bienvenida">
-        <img src={LOGO_URL} alt="Member Club" className="pc-logo" />
-        <p className="pc-sub">Pinamar</p>
+        {/* Logo animado: entra desenfocado, queda "respirando" y cada tanto le pasa un brillo */}
+        <div className="pc-logo-wrap">
+          <img src={LOGO_URL} alt="Member Club" className="pc-logo" />
+          <span className="pc-brillo" aria-hidden="true" />
+        </div>
+        <p className="pc-sub pc-sub-in">Pinamar</p>
       </div>
     );
   } else {
@@ -146,6 +150,19 @@ export default function PantallaCliente() {
         .pc-total { font-size: clamp(44px, 6.5vw, 88px); font-weight: 800; letter-spacing: -0.03em; margin: 0; line-height: 1; }
         .pc-alias { font-size: clamp(36px, 5.5vw, 72px); font-weight: 800; letter-spacing: -0.01em; margin: 0; word-break: break-all; line-height: 1.05; }
         .pc-monto { font-size: clamp(32px, 4.5vw, 56px); font-weight: 800; margin: 0; }
+        .pc-logo-wrap { position: relative; animation: pcLogoIn 1.4s cubic-bezier(.2,.7,.2,1) both, pcRespira 6s ease-in-out 1.4s infinite; }
+        .pc-brillo { position: absolute; inset: 0; pointer-events: none;
+          -webkit-mask: url(${LOGO_URL}) center / contain no-repeat; mask: url(${LOGO_URL}) center / contain no-repeat;
+          background: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.9) 50%, transparent 65%);
+          background-size: 300% 100%; background-position: 150% 0;
+          animation: pcBrillo 7s ease-in-out 1.8s infinite; }
+        .pc-sub-in { animation: pcIn .8s ease-out .9s both; }
+        @keyframes pcLogoIn { from { opacity: 0; transform: scale(.92); filter: blur(14px); } to { opacity: 1; transform: none; filter: blur(0); } }
+        @keyframes pcRespira { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
+        @keyframes pcBrillo { 0% { background-position: 150% 0; } 25%, 100% { background-position: -50% 0; } }
+        @media (prefers-reduced-motion: reduce) {
+          .pc-logo-wrap, .pc-brillo, .pc-sub-in, .pc-fade { animation: none !important; }
+        }
         @media (max-width: 820px) and (orientation: portrait) {
           .pc-venta { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
           .pc-lado { padding: 32px; }
