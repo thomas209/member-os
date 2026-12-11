@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // Pantalla del cliente: se deja abierta en el iPad del mostrador, mirando al cliente.
 // Muestra lo que la compu va sumando a la caja, el total y, si paga con transferencia, el alias.
@@ -54,6 +54,31 @@ export default function PantallaCliente() {
 
   const items = e?.items || [];
   const prendas = items.reduce((a, i) => a + i.qty, 0);
+  // Lo ultimo que se sumo va primero (arriba a la izquierda), que es lo que el cliente mira.
+  const ordenados = [...items].reverse();
+  // Marca la prenda que recien entro (o a la que se le sumo una unidad) para resaltarla un momento.
+  const prevRef = useRef<Record<string, number>>({});
+  const [resaltada, setResaltada] = useState<string | null>(null);
+  const firma = items.map((i) => i.name + "|" + i.size + "|" + i.qty).join(",");
+  useEffect(() => {
+    const prev = prevRef.current;
+    const ahora: Record<string, number> = {};
+    let cambio: string | null = null;
+    for (const i of items) {
+      const k = i.name + "|" + i.size;
+      ahora[k] = i.qty;
+      if ((prev[k] || 0) < i.qty) cambio = k;
+    }
+    prevRef.current = ahora;
+    if (!cambio) return;
+    setResaltada(cambio);
+    const t = setTimeout(() => setResaltada(null), 1600);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firma]);
+  // Tamaño de las tarjetas segun cuantas prendas hay: 1 ocupa todo, 2 mitad y mitad, 3-4 en 2x2, 5+ en 3 columnas.
+  const n = items.length;
+  const grilla = n <= 1 ? "pc-g1" : n === 2 ? "pc-g2" : n <= 4 ? "pc-g4" : "pc-gmuchas";
   const gracias = !!e?.venta && items.length === 0 && e.now - e.venta.at < GRACIAS_MS;
   const transferencia = e?.cobro && e.cobro.transferencia > 0 ? e.cobro.transferencia : 0;
 
@@ -82,16 +107,26 @@ export default function PantallaCliente() {
       <div className="pc-venta pc-fade" key="venta">
         <div className="pc-lista">
           <p className="pc-titulo">Tu compra · {prendas} {prendas === 1 ? "prenda" : "prendas"}</p>
-          {items.map((i, k) => (
-            <div className="pc-item" key={k}>
-              <div className="pc-foto">{i.image ? <img src={i.image} alt="" /> : null}</div>
-              <div className="pc-info">
-                <p className="pc-nombre">{i.name}</p>
-                <p className="pc-talle">Talle {i.size}{i.qty > 1 ? " · " + i.qty + " unidades" : ""}</p>
-              </div>
-              <p className="pc-precio">{$(i.price * i.qty)}</p>
-            </div>
-          ))}
+          <div className={"pc-grilla " + grilla}>
+            {ordenados.map((i) => {
+              const k = i.name + "|" + i.size;
+              return (
+                <div className={"pc-card" + (resaltada === k ? " pc-nueva" : "")} key={k}>
+                  <div className="pc-foto">
+                    {i.image ? <img src={i.image} alt="" /> : <span className="pc-sinfoto">MEMBER</span>}
+                    {i.qty > 1 && <span className="pc-qty">×{i.qty}</span>}
+                  </div>
+                  <div className="pc-info">
+                    <div className="pc-info-txt">
+                      <p className="pc-nombre">{i.name}</p>
+                      <p className="pc-talle">Talle {i.size}</p>
+                    </div>
+                    <p className="pc-precio">{$(i.price * i.qty)}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
         <div className="pc-lado">
           {transferencia > 0 ? (
@@ -132,16 +167,31 @@ export default function PantallaCliente() {
         .pc-marca { width: min(30vw, 200px); height: auto; object-fit: contain; display: block; margin: 0 0 28px; }
         .pc-gracias { font-size: clamp(36px, 6vw, 72px); font-weight: 800; letter-spacing: -0.03em; margin: 0; }
         .pc-sub { font-size: 16px; letter-spacing: 0.2em; text-transform: uppercase; color: #737373; margin: 16px 0 0; }
-        .pc-venta { height: 100%; display: grid; grid-template-columns: 1fr 42%; }
-        .pc-lista { padding: 40px; overflow-y: auto; }
+        .pc-venta { height: 100%; display: grid; grid-template-columns: 1fr 34%; }
+        .pc-lista { padding: 32px; overflow-y: auto; display: flex; flex-direction: column; min-height: 0; }
         .pc-titulo { font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #737373; margin: 0 0 20px; }
-        .pc-item { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid #E8E8E8; }
-        .pc-foto { width: 72px; height: 72px; flex-shrink: 0; background: #F4F4F4; overflow: hidden; }
-        .pc-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
-        .pc-info { flex: 1; min-width: 0; }
-        .pc-nombre { font-size: 18px; font-weight: 600; margin: 0; }
-        .pc-talle { font-size: 14px; color: #737373; margin: 4px 0 0; }
-        .pc-precio { font-size: 18px; font-weight: 700; margin: 0; white-space: nowrap; }
+        /* Grilla de prendas: con pocas, las fotos llenan la pantalla sin deslizar */
+        .pc-grilla { display: grid; gap: 20px; flex: 1; min-height: 0; }
+        .pc-g1 { grid-template-columns: 1fr; grid-auto-rows: 1fr; }
+        .pc-g2 { grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; }
+        .pc-g4 { grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; }
+        .pc-gmuchas { grid-template-columns: repeat(3, 1fr); grid-auto-rows: minmax(260px, 38vh); flex: none; }
+        .pc-card { display: flex; flex-direction: column; min-height: 0; animation: pcCardIn .45s cubic-bezier(.2,.7,.2,1) both; }
+        .pc-foto { position: relative; flex: 1; min-height: 0; background: #F4F4F4; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+        .pc-foto img { width: 100%; height: 100%; object-fit: contain; display: block; }
+        .pc-sinfoto { font-size: 14px; font-weight: 800; letter-spacing: .3em; color: #D1D1D1; }
+        .pc-qty { position: absolute; top: 12px; right: 12px; background: #0A0A0A; color: #FFF; font-size: 18px; font-weight: 800; padding: 6px 12px; }
+        .pc-info { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding: 14px 2px 0; }
+        .pc-info-txt { min-width: 0; }
+        .pc-nombre { font-size: clamp(17px, 2vw, 26px); font-weight: 700; letter-spacing: -0.01em; margin: 0; line-height: 1.15;
+                     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .pc-talle { font-size: clamp(14px, 1.5vw, 18px); color: #737373; margin: 4px 0 0; }
+        .pc-precio { font-size: clamp(18px, 2.2vw, 28px); font-weight: 800; margin: 0; white-space: nowrap; }
+        .pc-gmuchas .pc-nombre { font-size: 17px; } .pc-gmuchas .pc-precio { font-size: 18px; }
+        /* La que recien entro: aparece y se marca un momento con un borde negro */
+        .pc-nueva .pc-foto { box-shadow: inset 0 0 0 3px #0A0A0A; animation: pcPulso 1.6s ease-out; }
+        @keyframes pcCardIn { from { opacity: 0; transform: scale(.96) translateY(10px); } to { opacity: 1; transform: none; } }
+        @keyframes pcPulso { 0% { transform: scale(1.03); } 30% { transform: scale(1); } 100% { transform: scale(1); } }
         .pc-lado { background: #0A0A0A; color: #FFFFFF; display: flex; align-items: center; justify-content: center; padding: 40px; }
         .pc-lado .pc-titulo { color: #A3A3A3; }
         .pc-totales, .pc-transfer { width: 100%; }
@@ -161,10 +211,12 @@ export default function PantallaCliente() {
         @keyframes pcRespira { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
         @keyframes pcBrillo { 0% { background-position: 150% 0; } 25%, 100% { background-position: -50% 0; } }
         @media (prefers-reduced-motion: reduce) {
-          .pc-logo-wrap, .pc-brillo, .pc-sub-in, .pc-fade { animation: none !important; }
+          .pc-logo-wrap, .pc-brillo, .pc-sub-in, .pc-fade, .pc-card, .pc-nueva .pc-foto { animation: none !important; }
         }
         @media (max-width: 820px) and (orientation: portrait) {
           .pc-venta { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+          .pc-g4, .pc-g2 { grid-template-columns: 1fr 1fr; }
+          .pc-gmuchas { grid-template-columns: 1fr 1fr; }
           .pc-lado { padding: 32px; }
         }
       `}</style>
