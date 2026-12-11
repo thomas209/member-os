@@ -18,7 +18,7 @@ type Estado = {
   descuento: number;
   total: number;
   cobro: { metodo: string; transferencia: number } | null;
-  venta: { numero: number; total: number; at: number } | null;
+  venta: { numero: number; total: number; at: number; nombre?: string } | null;
   now: number;
 };
 
@@ -66,7 +66,7 @@ export default function PantallaCliente() {
           <circle className="pc-check-circulo" cx="60" cy="60" r="54" />
           <path className="pc-check-tilde" d="M38 62 L53 77 L83 45" />
         </svg>
-        <h1 className="pc-gracias">Gracias.</h1>
+        <h1 className="pc-gracias">{e!.venta!.nombre ? "Gracias, " + e!.venta!.nombre + "." : "Gracias."}</h1>
         <p className="pc-detalle">Compra #{String(e!.venta!.numero).padStart(4, "0")} · {$(e!.venta!.total)}</p>
         <img src={LOGO_URL} alt="Member Club" className="pc-marca" />
       </div>

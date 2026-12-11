@@ -15,7 +15,7 @@ type Cobro = { metodo: string; transferencia: number };
 type Receiver = {
   seenAt: number; items: Item[]; total: number;
   recibe?: boolean; descuento?: number; totalACobrar?: number;
-  cobro?: Cobro | null; venta?: { numero: number; total: number; at: number } | null;
+  cobro?: Cobro | null; venta?: { numero: number; total: number; at: number; nombre?: string } | null;
 };
 type Estado = { scans: Scan[]; receiver: Receiver | null };
 const TTL_MS = 10 * 60 * 1000;
@@ -38,6 +38,12 @@ async function conCaja<T>(fn: (tx: any, session: { id: string; estado: Estado })
     if (!s) return null;
     return fn(tx, { id: s.id, estado: leerEstado(s.cartItems) });
   });
+}
+
+// Solo el nombre de pila, para la pantalla del cliente ("Gracias, Juan.")
+function nombreDePila(v: unknown) {
+  const n = String(v || "").trim().split(/\s+/)[0] || "";
+  return n ? (n.charAt(0).toUpperCase() + n.slice(1).toLowerCase()).slice(0, 30) : "";
 }
 
 // iPad/celu: manda un escaneo. action "add" (default), "remove" (deshacer) o "swap" (cambiar talle: from -> variantId)
@@ -136,7 +142,7 @@ export async function PUT(request: NextRequest) {
       const prev = estado.receiver;
       // La hora de la venta la pone el servidor la primera vez que la ve (asi no dependen de los relojes)
       const venta = ventaNum
-        ? prev?.venta?.numero === ventaNum ? prev.venta : { numero: ventaNum, total: Number(body.venta.total) || 0, at: Date.now() }
+        ? prev?.venta?.numero === ventaNum ? prev.venta : { numero: ventaNum, total: Number(body.venta.total) || 0, at: Date.now(), nombre: nombreDePila(body.venta.nombre) }
         : prev?.venta || null;
       const receiver: Receiver = {
         seenAt: Date.now(), items, total,
