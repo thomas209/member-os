@@ -207,6 +207,7 @@ export default function PosPage() {
   const [lectorLast, setLectorLast] = useState<{ variantId: string; name: string; size: string; stock: number; allVariants: { id: string; size: string; stock: number }[] } | null>(null);
   const [cajaRemota, setCajaRemota] = useState<{ online: boolean; items: { name: string; size: string; qty: number; price: number }[]; total: number } | null>(null);
   const cartRef = useRef<ScannedItem[]>([]);
+  const pantallaRef = useRef<Record<string, unknown>>({});
   const remoteCursorRef = useRef(0);
   useEffect(() => {
     try {
@@ -541,26 +542,42 @@ export default function PosPage() {
 
   // La compu: cuenta al servidor que esta escuchando y que tiene en el carrito (cada 10 s y cuando cambia).
   cartRef.current = cart;
+  // Pantalla del cliente (iPad): descuento, total a cobrar, si se esta cobrando con transferencia y la ultima venta.
+  const transferenciaACobrar = !showPaymentModal ? 0
+    : selectedMethod === "TRANSFERENCIA" ? totalToCharge
+    : selectedMethod === "MIXTO" ? splitAmounts.TRANSFERENCIA : 0;
+  pantallaRef.current = {
+    recibe: recibirCelu,
+    descuento: discountAmount,
+    totalACobrar: totalToCharge,
+    cobro: showPaymentModal && selectedMethod ? { metodo: selectedMethod, transferencia: transferenciaACobrar } : null,
+    venta: lastSale ? { numero: lastSale.orderNumber, total: lastSale.total } : null,
+  };
   const enviarLatido = () => {
     const c = cartRef.current;
     fetch("/api/admin/pos/remote-scan", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items: c.map((i) => ({ name: i.name, size: i.size, qty: i.qty, price: i.price })), total: c.reduce((a, i) => a + i.price * i.qty, 0) }),
+      body: JSON.stringify({
+        items: c.map((i) => ({ name: i.name, size: i.size, qty: i.qty, price: i.price, image: i.image })),
+        total: c.reduce((a, i) => a + i.price * i.qty, 0),
+        ...pantallaRef.current,
+      }),
     }).catch(() => {});
   };
+  // Se manda siempre que la caja este abierta: lo usa el lector (si "Recibir" esta prendido) y la pantalla del cliente.
   useEffect(() => {
-    if (!recibirCelu || lectorMode || !cashSession) return;
-    const t = setTimeout(enviarLatido, 400);
+    if (lectorMode || !cashSession) return;
+    const t = setTimeout(enviarLatido, 300);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cart, recibirCelu, lectorMode, !!cashSession]);
+  }, [cart, recibirCelu, lectorMode, !!cashSession, showPaymentModal, selectedMethod, totalToCharge, transferenciaACobrar, lastSale?.orderNumber]);
   useEffect(() => {
-    if (!recibirCelu || lectorMode || !cashSession) return;
+    if (lectorMode || !cashSession) return;
     const t = setInterval(() => { if (document.visibilityState === "visible") enviarLatido(); }, 10_000);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recibirCelu, lectorMode, !!cashSession]);
+  }, [lectorMode, !!cashSession]);
 
   // iPad: cada 3 s mira si la compu esta conectada y que tiene en el carrito
   const refrescarCajaRemota = () => {
@@ -1022,6 +1039,10 @@ export default function PosPage() {
               style={{ padding: "8px 12px", fontSize: "12px", fontWeight: 600, borderRadius: "999px", cursor: "pointer", border: "1px solid " + (recibirCelu ? "#16A34A" : "#E8E8E8"), backgroundColor: recibirCelu ? "#DCFCE7" : "white", color: recibirCelu ? "#166534" : "#0A0A0A" }}>
               💻 {recibirCelu ? "Recibiendo del celu/iPad ●" : "Recibir del celu/iPad"}
             </button>
+            <a href="/admin/pos/pantalla" target="_blank" rel="noopener noreferrer" title="Abrila en el iPad del mostrador"
+              style={{ padding: "8px 12px", fontSize: "12px", fontWeight: 600, borderRadius: "999px", border: "1px solid #E8E8E8", backgroundColor: "white", color: "#0A0A0A", textDecoration: "none" }}>
+              🖥 Pantalla del cliente
+            </a>
           </div>
         )}
         {/* En modo lector la camara va arriba de todo: se ve sin deslizar */}

@@ -1,0 +1,154 @@
+"use client";
+import { useEffect, useState } from "react";
+
+// Pantalla del cliente: se deja abierta en el iPad del mostrador, mirando al cliente.
+// Muestra lo que la compu va sumando a la caja, el total y, si paga con transferencia, el alias.
+// Lee lo que la compu ya manda al servidor (api/admin/pos/remote-scan). No escribe nada.
+
+const ALIAS = process.env.NEXT_PUBLIC_ALIAS_TRANSFERENCIA || "thomas.club";
+const GRACIAS_MS = 10_000; // cuanto queda el "Gracias" despues de cobrar
+
+type Item = { name: string; size: string; qty: number; price: number; image?: string | null };
+type Estado = {
+  conectada: boolean;
+  items: Item[];
+  subtotal: number;
+  descuento: number;
+  total: number;
+  cobro: { metodo: string; transferencia: number } | null;
+  venta: { numero: number; total: number; at: number } | null;
+  now: number;
+};
+
+const $ = (n: number) => "$" + Math.round(n).toLocaleString("es-AR");
+
+export default function PantallaCliente() {
+  const [e, setE] = useState<Estado | null>(null);
+
+  // Pregunta cada 1,2 s (solo con la pantalla prendida)
+  useEffect(() => {
+    let vivo = true;
+    const pedir = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const r = await fetch("/api/admin/pos/remote-scan?pantalla=1", { cache: "no-store" });
+        if (r.ok && vivo) setE(await r.json());
+      } catch {}
+    };
+    pedir();
+    const t = setInterval(pedir, 1200);
+    return () => { vivo = false; clearInterval(t); };
+  }, []);
+
+  // Que el iPad no se apague solo
+  useEffect(() => {
+    let lock: any = null;
+    const pedir = async () => { try { lock = await (navigator as any).wakeLock?.request("screen"); } catch {} };
+    pedir();
+    const alVolver = () => { if (document.visibilityState === "visible") pedir(); };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => { document.removeEventListener("visibilitychange", alVolver); try { lock?.release(); } catch {} };
+  }, []);
+
+  const items = e?.items || [];
+  const prendas = items.reduce((a, i) => a + i.qty, 0);
+  const gracias = !!e?.venta && items.length === 0 && e.now - e.venta.at < GRACIAS_MS;
+  const transferencia = e?.cobro && e.cobro.transferencia > 0 ? e.cobro.transferencia : 0;
+
+  let contenido;
+  if (gracias) {
+    contenido = (
+      <div className="pc-centro pc-fade" key="gracias">
+        <p className="pc-marca">MEMBER CLUB</p>
+        <h1 className="pc-gracias">¡Gracias por tu compra!</h1>
+        <p className="pc-sub">Te esperamos de nuevo 🖤</p>
+      </div>
+    );
+  } else if (items.length === 0) {
+    contenido = (
+      <div className="pc-centro pc-fade" key="bienvenida">
+        <p className="pc-logo">MEMBER CLUB</p>
+        <p className="pc-sub">Pinamar</p>
+      </div>
+    );
+  } else {
+    contenido = (
+      <div className="pc-venta pc-fade" key="venta">
+        <div className="pc-lista">
+          <p className="pc-titulo">Tu compra · {prendas} {prendas === 1 ? "prenda" : "prendas"}</p>
+          {items.map((i, k) => (
+            <div className="pc-item" key={k}>
+              <div className="pc-foto">{i.image ? <img src={i.image} alt="" /> : null}</div>
+              <div className="pc-info">
+                <p className="pc-nombre">{i.name}</p>
+                <p className="pc-talle">Talle {i.size}{i.qty > 1 ? " · " + i.qty + " unidades" : ""}</p>
+              </div>
+              <p className="pc-precio">{$(i.price * i.qty)}</p>
+            </div>
+          ))}
+        </div>
+        <div className="pc-lado">
+          {transferencia > 0 ? (
+            <div className="pc-transfer">
+              <p className="pc-titulo">Transferí a este alias</p>
+              <p className="pc-alias">{ALIAS}</p>
+              <p className="pc-monto-label">Monto</p>
+              <p className="pc-monto">{$(transferencia)}</p>
+            </div>
+          ) : (
+            <div className="pc-totales">
+              {e!.descuento > 0 && (
+                <>
+                  <div className="pc-fila"><span>Subtotal</span><span>{$(e!.subtotal)}</span></div>
+                  <div className="pc-fila"><span>Descuento</span><span>−{$(e!.descuento)}</span></div>
+                </>
+              )}
+              <p className="pc-monto-label">Total</p>
+              <p className="pc-total">{$(e!.total)}</p>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <main className="pc">
+      {contenido}
+      <style>{`
+        html, body { margin: 0; background: #FFFFFF; }
+        .pc { position: fixed; inset: 0; background: #FFFFFF; color: #0A0A0A; font-family: Inter, system-ui, -apple-system, sans-serif;
+              -webkit-user-select: none; user-select: none; overflow: hidden; }
+        .pc-fade { animation: pcIn .3s ease-out; }
+        @keyframes pcIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+        .pc-centro { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px; }
+        .pc-logo { font-size: clamp(40px, 7vw, 84px); font-weight: 800; letter-spacing: 0.18em; margin: 0; }
+        .pc-marca { font-size: 14px; font-weight: 700; letter-spacing: 0.3em; color: #A3A3A3; margin: 0 0 20px; }
+        .pc-gracias { font-size: clamp(36px, 6vw, 72px); font-weight: 800; letter-spacing: -0.03em; margin: 0; }
+        .pc-sub { font-size: 16px; letter-spacing: 0.2em; text-transform: uppercase; color: #737373; margin: 16px 0 0; }
+        .pc-venta { height: 100%; display: grid; grid-template-columns: 1fr 42%; }
+        .pc-lista { padding: 40px; overflow-y: auto; }
+        .pc-titulo { font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #737373; margin: 0 0 20px; }
+        .pc-item { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid #E8E8E8; }
+        .pc-foto { width: 72px; height: 72px; flex-shrink: 0; background: #F4F4F4; overflow: hidden; }
+        .pc-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .pc-info { flex: 1; min-width: 0; }
+        .pc-nombre { font-size: 18px; font-weight: 600; margin: 0; }
+        .pc-talle { font-size: 14px; color: #737373; margin: 4px 0 0; }
+        .pc-precio { font-size: 18px; font-weight: 700; margin: 0; white-space: nowrap; }
+        .pc-lado { background: #0A0A0A; color: #FFFFFF; display: flex; align-items: center; justify-content: center; padding: 40px; }
+        .pc-lado .pc-titulo { color: #A3A3A3; }
+        .pc-totales, .pc-transfer { width: 100%; }
+        .pc-fila { display: flex; justify-content: space-between; font-size: 18px; color: #D1D1D1; padding: 6px 0; }
+        .pc-monto-label { font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #A3A3A3; margin: 24px 0 4px; }
+        .pc-total { font-size: clamp(44px, 6.5vw, 88px); font-weight: 800; letter-spacing: -0.03em; margin: 0; line-height: 1; }
+        .pc-alias { font-size: clamp(36px, 5.5vw, 72px); font-weight: 800; letter-spacing: -0.01em; margin: 0; word-break: break-all; line-height: 1.05; }
+        .pc-monto { font-size: clamp(32px, 4.5vw, 56px); font-weight: 800; margin: 0; }
+        @media (max-width: 820px) and (orientation: portrait) {
+          .pc-venta { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+          .pc-lado { padding: 32px; }
+        }
+      `}</style>
+    </main>
+  );
+}

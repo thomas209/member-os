@@ -120,7 +120,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [active]);
 
   // El login va sin menu.
-  if (pathname.startsWith("/admin/login")) return <>{children}</>;
+  // El login y la pantalla del cliente (iPad del mostrador) van sin menu.
+  if (pathname.startsWith("/admin/login") || pathname === "/admin/pos/pantalla") return <>{children}</>;
 
   return (
     <div className="adm">

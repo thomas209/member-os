@@ -46,6 +46,7 @@ export async function middleware(request: NextRequest) {
 function permitidoVendedora(pathname: string, method: string) {
   // Caja
   if (pathname === "/admin/pos") return true;
+  if (pathname === "/admin/pos/pantalla") return true;
   if (pathname.startsWith("/admin/pos/receipt/")) return true;
   if (pathname.startsWith("/api/admin/pos/")) return true;
   if (pathname === "/api/admin/me") return true;

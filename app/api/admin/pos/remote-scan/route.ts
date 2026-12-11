@@ -9,7 +9,14 @@ import { prisma } from "@/lib/prisma";
 //   receiver: { seenAt, items: [{ name, size, qty, price }], total }  -> lo que la compu tiene en el carrito
 // }
 type Scan = { id: string; variantId: string; action: "add" | "remove"; at: number; by: string | null };
-type Receiver = { seenAt: number; items: { name: string; size: string; qty: number; price: number }[]; total: number };
+type Item = { name: string; size: string; qty: number; price: number; image?: string | null };
+// cobro: lo que esta cobrando la compu (para la pantalla del cliente). venta: ultima venta cobrada (at = hora del servidor)
+type Cobro = { metodo: string; transferencia: number };
+type Receiver = {
+  seenAt: number; items: Item[]; total: number;
+  recibe?: boolean; descuento?: number; totalACobrar?: number;
+  cobro?: Cobro | null; venta?: { numero: number; total: number; at: number } | null;
+};
 type Estado = { scans: Scan[]; receiver: Receiver | null };
 const TTL_MS = 10 * 60 * 1000;
 const ONLINE_MS = 25 * 1000; // la compu avisa cada 10 s; si no aparece en 25 s, no esta escuchando
@@ -88,8 +95,25 @@ export async function GET(request: NextRequest) {
   const ahora = Date.now();
   if (request.nextUrl.searchParams.get("estado")) {
     const r = estado.receiver;
-    const online = !!r && ahora - r.seenAt < ONLINE_MS;
+    // La compu manda el carrito siempre (para la pantalla del cliente); para el lector
+    // solo cuenta como "conectada" si tiene prendido "Recibir del celu/iPad".
+    const online = !!r && ahora - r.seenAt < ONLINE_MS && r.recibe !== false;
     return NextResponse.json({ cajaAbierta: !!s, online, items: online ? r!.items : [], total: online ? r!.total : 0 });
+  }
+  // GET ?pantalla=1 -> la pantalla del cliente (iPad en el mostrador)
+  if (request.nextUrl.searchParams.get("pantalla")) {
+    const r = estado.receiver;
+    const conectada = !!s && !!r && ahora - r.seenAt < ONLINE_MS;
+    return NextResponse.json({
+      conectada,
+      items: conectada ? r!.items : [],
+      subtotal: conectada ? r!.total : 0,
+      descuento: conectada ? r!.descuento || 0 : 0,
+      total: conectada ? r!.totalACobrar ?? r!.total : 0,
+      cobro: conectada ? r!.cobro || null : null,
+      venta: r?.venta || null,
+      now: ahora,
+    });
   }
   const after = Number(request.nextUrl.searchParams.get("after")) || 0;
   return NextResponse.json({ scans: estado.scans.filter((x) => x.at > after), now: ahora });
@@ -101,10 +125,27 @@ export async function PUT(request: NextRequest) {
     const body = await request.json();
     const items = (Array.isArray(body.items) ? body.items : []).slice(0, 50).map((i: any) => ({
       name: String(i.name || "").slice(0, 80), size: String(i.size || "").slice(0, 10), qty: Number(i.qty) || 0, price: Number(i.price) || 0,
+      image: typeof i.image === "string" ? i.image.slice(0, 500) : null,
     }));
     const total = Number(body.total) || 0;
+    const cobro: Cobro | null = body.cobro && typeof body.cobro.metodo === "string"
+      ? { metodo: body.cobro.metodo.slice(0, 20), transferencia: Number(body.cobro.transferencia) || 0 }
+      : null;
+    const ventaNum = Number(body.venta?.numero) || 0;
     await conCaja(async (tx, { id, estado }) => {
-      await tx.cashRegisterSession.update({ where: { id }, data: { cartItems: { scans: estado.scans, receiver: { seenAt: Date.now(), items, total } } } });
+      const prev = estado.receiver;
+      // La hora de la venta la pone el servidor la primera vez que la ve (asi no dependen de los relojes)
+      const venta = ventaNum
+        ? prev?.venta?.numero === ventaNum ? prev.venta : { numero: ventaNum, total: Number(body.venta.total) || 0, at: Date.now() }
+        : prev?.venta || null;
+      const receiver: Receiver = {
+        seenAt: Date.now(), items, total,
+        recibe: body.recibe !== false,
+        descuento: Number(body.descuento) || 0,
+        totalACobrar: Number.isFinite(Number(body.totalACobrar)) ? Number(body.totalACobrar) : total,
+        cobro, venta,
+      };
+      await tx.cashRegisterSession.update({ where: { id }, data: { cartItems: { scans: estado.scans, receiver } } });
     });
     return NextResponse.json({ ok: true });
   } catch (error) {
