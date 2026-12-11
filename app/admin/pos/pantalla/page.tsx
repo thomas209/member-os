@@ -74,7 +74,7 @@ export default function PantallaCliente() {
           <img src={LOGO_URL} alt="Member Club" className="pc-logo" />
           <span className="pc-brillo" aria-hidden="true" />
         </div>
-        <p className="pc-sub pc-sub-in">Pinamar</p>
+        <p className="pc-sub pc-sub-in">Pinamar, Argentina</p>
       </div>
     );
   } else {
