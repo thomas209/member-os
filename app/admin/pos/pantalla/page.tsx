@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 // Muestra lo que la compu va sumando a la caja, el total y, si paga con transferencia, el alias.
 // Lee lo que la compu ya manda al servidor (api/admin/pos/remote-scan). No escribe nada.
 
+// El mismo logo que usa la web
+const LOGO_URL = "https://res.cloudinary.com/dklvmlzds/image/upload/v1783912898/MEMBER_B_1_3_wyfasx.png";
 const ALIAS = process.env.NEXT_PUBLIC_ALIAS_TRANSFERENCIA || "thomas.club";
 const GRACIAS_MS = 10_000; // cuanto queda el "Gracias" despues de cobrar
 
@@ -59,7 +61,7 @@ export default function PantallaCliente() {
   if (gracias) {
     contenido = (
       <div className="pc-centro pc-fade" key="gracias">
-        <p className="pc-marca">MEMBER CLUB</p>
+        <img src={LOGO_URL} alt="Member Club" className="pc-marca" />
         <h1 className="pc-gracias">¡Gracias por tu compra!</h1>
         <p className="pc-sub">Te esperamos de nuevo 🖤</p>
       </div>
@@ -67,7 +69,7 @@ export default function PantallaCliente() {
   } else if (items.length === 0) {
     contenido = (
       <div className="pc-centro pc-fade" key="bienvenida">
-        <p className="pc-logo">MEMBER CLUB</p>
+        <img src={LOGO_URL} alt="Member Club" className="pc-logo" />
         <p className="pc-sub">Pinamar</p>
       </div>
     );
@@ -122,8 +124,8 @@ export default function PantallaCliente() {
         .pc-fade { animation: pcIn .3s ease-out; }
         @keyframes pcIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
         .pc-centro { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px; }
-        .pc-logo { font-size: clamp(40px, 7vw, 84px); font-weight: 800; letter-spacing: 0.18em; margin: 0; }
-        .pc-marca { font-size: 14px; font-weight: 700; letter-spacing: 0.3em; color: #A3A3A3; margin: 0 0 20px; }
+        .pc-logo { width: min(60vw, 520px); max-height: 40vh; height: auto; object-fit: contain; display: block; }
+        .pc-marca { width: min(30vw, 200px); height: auto; object-fit: contain; display: block; margin: 0 0 28px; }
         .pc-gracias { font-size: clamp(36px, 6vw, 72px); font-weight: 800; letter-spacing: -0.03em; margin: 0; }
         .pc-sub { font-size: 16px; letter-spacing: 0.2em; text-transform: uppercase; color: #737373; margin: 16px 0 0; }
         .pc-venta { height: 100%; display: grid; grid-template-columns: 1fr 42%; }
