@@ -18,7 +18,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
             isActive: true,
             deletedAt: true,
             brand: { select: { name: true } },
-            images: { where: { isPrimary: true }, take: 1 },
+            // La principal si hay; si no, la primera (los productos viejos no tienen ninguna marcada como principal)
+            images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1, select: { url: true } },
             variants: {
               select: { id: true, size: true, stock: true },
               orderBy: { sortOrder: "asc" },
