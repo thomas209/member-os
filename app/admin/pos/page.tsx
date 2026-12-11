@@ -551,7 +551,7 @@ export default function PosPage() {
     descuento: discountAmount,
     totalACobrar: totalToCharge,
     cobro: showPaymentModal && selectedMethod ? { metodo: selectedMethod, transferencia: transferenciaACobrar } : null,
-    venta: lastSale ? { numero: lastSale.orderNumber, total: lastSale.total, nombre: lastSale.customerName } : null,
+    venta: lastSale ? { numero: lastSale.orderNumber, total: lastSale.total, nombre: lastSale.customerName, mail: !!lastSale.mailSent, whatsapp: !!lastSale.whatsappSent } : null,
   };
   const enviarLatido = () => {
     const c = cartRef.current;

@@ -15,7 +15,7 @@ type Cobro = { metodo: string; transferencia: number };
 type Receiver = {
   seenAt: number; items: Item[]; total: number;
   recibe?: boolean; descuento?: number; totalACobrar?: number;
-  cobro?: Cobro | null; venta?: { numero: number; total: number; at: number; nombre?: string } | null;
+  cobro?: Cobro | null; venta?: { numero: number; total: number; at: number; nombre?: string; mail?: boolean; whatsapp?: boolean } | null;
 };
 type Estado = { scans: Scan[]; receiver: Receiver | null };
 const TTL_MS = 10 * 60 * 1000;
@@ -142,7 +142,7 @@ export async function PUT(request: NextRequest) {
       const prev = estado.receiver;
       // La hora de la venta la pone el servidor la primera vez que la ve (asi no dependen de los relojes)
       const venta = ventaNum
-        ? prev?.venta?.numero === ventaNum ? prev.venta : { numero: ventaNum, total: Number(body.venta.total) || 0, at: Date.now(), nombre: nombreDePila(body.venta.nombre) }
+        ? prev?.venta?.numero === ventaNum ? prev.venta : { numero: ventaNum, total: Number(body.venta.total) || 0, at: Date.now(), nombre: nombreDePila(body.venta.nombre), mail: body.venta.mail === true, whatsapp: body.venta.whatsapp === true }
         : prev?.venta || null;
       const receiver: Receiver = {
         seenAt: Date.now(), items, total,

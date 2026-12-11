@@ -18,7 +18,7 @@ type Estado = {
   descuento: number;
   total: number;
   cobro: { metodo: string; transferencia: number } | null;
-  venta: { numero: number; total: number; at: number; nombre?: string } | null;
+  venta: { numero: number; total: number; at: number; nombre?: string; mail?: boolean; whatsapp?: boolean } | null;
   now: number;
 };
 
@@ -67,6 +67,13 @@ export default function PantallaCliente() {
           <path className="pc-check-tilde" d="M38 62 L53 77 L83 45" />
         </svg>
         <h1 className="pc-gracias">{e!.venta!.nombre ? "Gracias, " + e!.venta!.nombre + "." : "Gracias."}</h1>
+        {(e!.venta!.mail || e!.venta!.whatsapp) && (
+          <p className="pc-comprobante">
+            {e!.venta!.mail && e!.venta!.whatsapp ? "Te enviamos el comprobante por mail y WhatsApp."
+              : e!.venta!.mail ? "Te enviamos el comprobante de tu compra a tu mail."
+              : "Te enviamos el comprobante de tu compra por WhatsApp."}
+          </p>
+        )}
         <p className="pc-detalle">Compra #{String(e!.venta!.numero).padStart(4, "0")} · {$(e!.venta!.total)}</p>
         <img src={LOGO_URL} alt="Member Club" className="pc-marca" />
       </div>
@@ -142,6 +149,8 @@ export default function PantallaCliente() {
         @keyframes pcTrazo { to { stroke-dashoffset: 0; } }
         .pc-gracias { font-size: clamp(56px, 8vw, 104px); font-weight: 700; letter-spacing: -0.045em; margin: 0; line-height: 1;
                       animation: pcIn .6s ease-out .8s both; }
+        .pc-comprobante { font-size: clamp(18px, 2vw, 24px); color: #0A0A0A; margin: 22px 0 0; letter-spacing: -0.01em;
+                          animation: pcIn .6s ease-out .95s both; }
         .pc-detalle { font-size: clamp(16px, 1.8vw, 22px); color: #737373; margin: 18px 0 0; letter-spacing: -0.01em;
                       animation: pcIn .6s ease-out 1s both; }
         .pc-marca { position: absolute; bottom: 48px; left: 0; right: 0; margin: 0 auto; width: min(18vw, 130px); height: auto;
@@ -183,7 +192,7 @@ export default function PantallaCliente() {
         @keyframes pcRespira { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
         @keyframes pcBrillo { 0% { background-position: 150% 0; } 25%, 100% { background-position: -50% 0; } }
         @media (prefers-reduced-motion: reduce) {
-          .pc-logo-wrap, .pc-brillo, .pc-sub-in, .pc-fade, .pc-gracias, .pc-detalle, .pc-marca { animation: none !important; }
+          .pc-logo-wrap, .pc-brillo, .pc-sub-in, .pc-fade, .pc-gracias, .pc-comprobante, .pc-detalle, .pc-marca { animation: none !important; }
           .pc-check-circulo, .pc-check-tilde { animation: none !important; stroke-dashoffset: 0; }
         }
         @media (max-width: 820px) and (orientation: portrait) {
