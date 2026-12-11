@@ -86,9 +86,14 @@ export default function PantallaCliente() {
   if (gracias) {
     contenido = (
       <div className="pc-centro pc-fade" key="gracias">
+        {/* Estilo Apple: un check que se dibuja, una palabra y el detalle en gris */}
+        <svg className="pc-check" viewBox="0 0 120 120" aria-hidden="true">
+          <circle className="pc-check-circulo" cx="60" cy="60" r="54" />
+          <path className="pc-check-tilde" d="M38 62 L53 77 L83 45" />
+        </svg>
+        <h1 className="pc-gracias">Gracias.</h1>
+        <p className="pc-detalle">Compra #{String(e!.venta!.numero).padStart(4, "0")} · {$(e!.venta!.total)}</p>
         <img src={LOGO_URL} alt="Member Club" className="pc-marca" />
-        <h1 className="pc-gracias">¡Gracias por tu compra!</h1>
-        <p className="pc-sub">Te esperamos de nuevo 🖤</p>
       </div>
     );
   } else if (items.length === 0) {
@@ -164,8 +169,18 @@ export default function PantallaCliente() {
         @keyframes pcIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
         .pc-centro { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px; }
         .pc-logo { width: min(60vw, 520px); max-height: 40vh; height: auto; object-fit: contain; display: block; }
-        .pc-marca { width: min(30vw, 200px); height: auto; object-fit: contain; display: block; margin: 0 0 28px; }
-        .pc-gracias { font-size: clamp(36px, 6vw, 72px); font-weight: 800; letter-spacing: -0.03em; margin: 0; }
+        .pc-check { width: clamp(88px, 11vw, 128px); height: auto; margin-bottom: 36px; }
+        .pc-check-circulo { fill: none; stroke: #0A0A0A; stroke-width: 4; stroke-dasharray: 340; stroke-dashoffset: 340;
+                            transform: rotate(-90deg); transform-origin: 60px 60px; animation: pcTrazo .7s cubic-bezier(.65,0,.35,1) forwards; }
+        .pc-check-tilde { fill: none; stroke: #0A0A0A; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round;
+                          stroke-dasharray: 70; stroke-dashoffset: 70; animation: pcTrazo .4s cubic-bezier(.65,0,.35,1) .6s forwards; }
+        @keyframes pcTrazo { to { stroke-dashoffset: 0; } }
+        .pc-gracias { font-size: clamp(56px, 8vw, 104px); font-weight: 700; letter-spacing: -0.045em; margin: 0; line-height: 1;
+                      animation: pcIn .6s ease-out .8s both; }
+        .pc-detalle { font-size: clamp(16px, 1.8vw, 22px); color: #737373; margin: 18px 0 0; letter-spacing: -0.01em;
+                      animation: pcIn .6s ease-out 1s both; }
+        .pc-marca { position: absolute; bottom: 48px; left: 0; right: 0; margin: 0 auto; width: min(18vw, 130px); height: auto;
+                    object-fit: contain; opacity: .35; animation: pcIn .8s ease-out 1.2s both; }
         .pc-sub { font-size: 16px; letter-spacing: 0.2em; text-transform: uppercase; color: #737373; margin: 16px 0 0; }
         .pc-venta { height: 100%; display: grid; grid-template-columns: 1fr 34%; }
         .pc-lista { padding: 32px; overflow-y: auto; display: flex; flex-direction: column; min-height: 0; }
@@ -211,7 +226,8 @@ export default function PantallaCliente() {
         @keyframes pcRespira { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
         @keyframes pcBrillo { 0% { background-position: 150% 0; } 25%, 100% { background-position: -50% 0; } }
         @media (prefers-reduced-motion: reduce) {
-          .pc-logo-wrap, .pc-brillo, .pc-sub-in, .pc-fade, .pc-card, .pc-nueva .pc-foto { animation: none !important; }
+          .pc-logo-wrap, .pc-brillo, .pc-sub-in, .pc-fade, .pc-card, .pc-nueva .pc-foto, .pc-gracias, .pc-detalle, .pc-marca { animation: none !important; }
+          .pc-check-circulo, .pc-check-tilde { animation: none !important; stroke-dashoffset: 0; }
         }
         @media (max-width: 820px) and (orientation: portrait) {
           .pc-venta { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
