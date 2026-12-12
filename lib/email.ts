@@ -34,7 +34,9 @@ export function datosEntrega(shippingAddress: unknown, paymentMethod?: string | 
   const nombre = [a.firstName, a.lastName].filter(Boolean).join(" ");
   const calle = [a.street, a.number].filter(Boolean).join(" ") + (a.floor ? " - " + a.floor : "");
   const localidad = [a.city, a.province].filter(Boolean).join(", ");
-  const envioA = a.street ? [nombre, calle.trim(), localidad, a.postalCode ? "CP " + a.postalCode : ""].filter(Boolean) : [];
+  const envioA = a.retiro
+    ? [nombre, a.retiro, a.retiroDireccion || ""].filter(Boolean)
+    : a.street ? [nombre, calle.trim(), localidad, a.postalCode ? "CP " + a.postalCode : ""].filter(Boolean) : [];
   const pago =
     paymentMethod === "TRANSFERENCIA" ? "Transferencia bancaria" :
     paymentMethod === "MERCADOPAGO" ? "Mercado Pago" : undefined;

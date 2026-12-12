@@ -7,11 +7,15 @@ import { sendTransferInstructionsEmail, datosEntrega } from "@/lib/email";
 import { getCurrentCustomerId } from "@/lib/customerAuth";
 import { upsertCustomerByEmail } from "@/lib/customerCrm";
 import { checkCoupon } from "@/lib/coupons";
+import { pickupsFor, PICKUP_POINTS, type PickupId } from "@/lib/pickup";
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { items, shippingAddress, couponCode } = body;
+    const { items, couponCode } = body;
+    let shippingAddress = body.shippingAddress;
+    // Entrega: "ENVIO" (a domicilio) o un punto de retiro ("PINAMAR" | "CABA")
+    const retiro: PickupId | null = body.delivery === "PINAMAR" || body.delivery === "CABA" ? body.delivery : null;
     const paymentMethod = body.paymentMethod === "TRANSFERENCIA" ? "TRANSFERENCIA" : "MERCADOPAGO";
     const str = (v: unknown, max = 300) => (typeof v === "string" && v ? v.slice(0, max) : undefined);
     const metaInfo = {
@@ -32,6 +36,7 @@ export async function POST(request: Request) {
 
     // Validar stock y obtener productos
     const orderItems = [];
+    const pickupLocations: string[] = [];
     let subtotal = 0;
 
     for (const item of items) {
@@ -52,6 +57,7 @@ export async function POST(request: Request) {
         }, { status: 400 });
       }
 
+      pickupLocations.push(variant.product.pickupLocation);
       const price = Number(variant.product.price);
       subtotal += price * item.quantity;
 
@@ -83,7 +89,21 @@ export async function POST(request: Request) {
       );
     }
 
-    const shippingCost = calculateShippingCost(subtotal);
+    // Retiro: tiene que servir para todos los productos; sin costo de envio
+    // y sin direccion (se guarda el punto de retiro en su lugar).
+    if (retiro) {
+      if (!pickupsFor(pickupLocations).includes(retiro)) {
+        return NextResponse.json({ error: "Ese punto de retiro no está disponible para todos los productos del carrito" }, { status: 400 });
+      }
+      const a = (shippingAddress || {}) as Record<string, unknown>;
+      shippingAddress = {
+        firstName: a.firstName, lastName: a.lastName, email: a.email, phone: a.phone, whatsappOptIn: a.whatsappOptIn,
+        retiro: PICKUP_POINTS[retiro].label,
+        retiroDireccion: PICKUP_POINTS[retiro].address,
+      };
+    }
+
+    const shippingCost = retiro ? 0 : calculateShippingCost(subtotal);
     const total = subtotal - discountAmount + shippingCost;
 
     // Si hay sesion de cliente, la orden queda vinculada a la cuenta y
@@ -101,7 +121,7 @@ export async function POST(request: Request) {
             firstName: shippingAddress.firstName || undefined,
             lastName: shippingAddress.lastName || undefined,
             phone: shippingAddress.phone || undefined,
-            defaultAddress: shippingAddress,
+            defaultAddress: retiro ? undefined : shippingAddress,
           },
         });
       } catch (err) {
@@ -113,7 +133,7 @@ export async function POST(request: Request) {
         firstName: shippingAddress.firstName,
         lastName: shippingAddress.lastName,
         phone: shippingAddress.phone,
-        defaultAddress: shippingAddress,
+        defaultAddress: retiro ? undefined : shippingAddress,
       });
     }
 
@@ -133,6 +153,7 @@ export async function POST(request: Request) {
         total,
         couponId: coupon?.id,
         couponCode: coupon ? coupon.code : null,
+        shippingMethod: retiro ? PICKUP_POINTS[retiro].label : null,
         // _meta: datos tecnicos para atribuir la compra en Meta (Conversions API).
         // Solo queda en el pedido, no en la ficha del cliente.
         shippingAddress: { ...shippingAddress, _meta: metaInfo },

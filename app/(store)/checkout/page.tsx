@@ -11,9 +11,25 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const POSTAL_CODE_REGEX = /^(\d{4}|[A-Za-z]\d{4}[A-Za-z]{3})$/;
 
 export default function CheckoutPage() {
-  const { items, totalPrice, clearCart } = useCartStore();
+  const { items, totalPrice } = useCartStore();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [pagoRechazado, setPagoRechazado] = useState(false);
+  // Entrega: envio a domicilio o retiro en un local (si todo el carrito se puede retirar ahi)
+  const [delivery, setDelivery] = useState<"ENVIO" | "PINAMAR" | "CABA">("ENVIO");
+  const [pickups, setPickups] = useState<{ id: "PINAMAR" | "CABA"; label: string; address: string }[]>([]);
+  const esRetiro = delivery !== "ENVIO";
+
+  // Mercado Pago devuelve ?error=payment_failed cuando no aprueba el pago.
+  // Se muestra el aviso y se limpia la URL (si recarga, no vuelve a salir).
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("error") !== "payment_failed") return;
+    setPagoRechazado(true);
+    params.delete("error");
+    const qs = params.toString();
+    window.history.replaceState(null, "", window.location.pathname + (qs ? "?" + qs : ""));
+  }, []);
   const [resumenAbierto, setResumenAbierto] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"MERCADOPAGO" | "TRANSFERENCIA">("MERCADOPAGO");
   const [couponCode, setCouponCode] = useState("");
@@ -42,6 +58,28 @@ export default function CheckoutPage() {
       currency: "ARS",
     });
   }, [items, totalPrice]);
+
+  // Que puntos de retiro sirven para este carrito (lo decide el servidor con
+  // los datos reales de cada producto). Si el elegido deja de servir, vuelve a envio.
+  const variantKey = items.map((i) => i.variantId).sort().join(",");
+  useEffect(() => {
+    if (!variantKey) return;
+    let cancelled = false;
+    fetch("/api/checkout/pickups", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ variantIds: variantKey.split(",") }),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled) return;
+        const lista = Array.isArray(data.pickups) ? data.pickups : [];
+        setPickups(lista);
+        setDelivery((d) => (d !== "ENVIO" && !lista.some((p: { id: string }) => p.id === d) ? "ENVIO" : d));
+      })
+      .catch(() => { if (!cancelled) setPickups([]); });
+    return () => { cancelled = true; };
+  }, [variantKey]);
 
   // Cuando la provincia elegida matchea una provincia real (no cualquier
   // cosa que este tipeando), trae sus localidades para sugerir en el
@@ -130,7 +168,7 @@ export default function CheckoutPage() {
     }
   };
 
-  const shippingCost = calculateShippingCost(totalPrice());
+  const shippingCost = esRetiro ? 0 : calculateShippingCost(totalPrice());
   const missingForFreeShipping = FREE_SHIPPING_THRESHOLD - totalPrice();
   const transferDiscount = calculateTransferDiscount(items.map((i) => ({ price: i.price, quantity: i.quantity })));
   // Con un cupon valido se usa su descuento (la gift card "solo transferencia"
@@ -153,7 +191,7 @@ export default function CheckoutPage() {
   const finalTotal = totalPrice() - appliedDiscount + shippingCost;
 
   const handleSubmit = async () => {
-    if (!form.firstName || !form.lastName || !form.email || !form.street || !form.city) {
+    if (!form.firstName || !form.lastName || !form.email || (!esRetiro && (!form.street || !form.city))) {
       setError("Completa los campos obligatorios");
       return;
     }
@@ -165,7 +203,7 @@ export default function CheckoutPage() {
       setError("Ingresa un telefono valido (con codigo de area)");
       return;
     }
-    if (!POSTAL_CODE_REGEX.test(form.postalCode.trim())) {
+    if (!esRetiro && !POSTAL_CODE_REGEX.test(form.postalCode.trim())) {
       setError("Ingresa un codigo postal valido (ej: 1043 o C1043AAZ)");
       return;
     }
@@ -179,13 +217,15 @@ export default function CheckoutPage() {
           items: items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
           shippingAddress: form,
           paymentMethod,
+          delivery,
           couponCode: couponStatus === "valid" ? couponCode : null,
           meta: metaCookies(),
         }),
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error || "Error al procesar"); setLoading(false); return; }
-      clearCart();
+      // El carrito NO se vacia aca: se vacia al llegar a la pagina de
+      // confirmado/transferencia. Si el pago falla, el cliente lo conserva.
       window.location.href = data.redirectUrl || data.checkoutUrl;
     } catch (e) {
       setError("Error de conexion");
@@ -205,7 +245,15 @@ export default function CheckoutPage() {
   return (
     <div className="co-wrap flex flex-col-reverse md:grid md:grid-cols-[1fr_400px] gap-8 md:gap-20">
       <div>
-        <h1 className="co-titulo">Datos de envío</h1>
+        {pagoRechazado && (
+          <div role="alert" style={{border:"1px solid #0A0A0A",padding:"16px 18px",marginBottom:"24px",borderRadius:"18px"}}>
+            <p style={{fontSize:"14px",fontWeight:600,color:"#0A0A0A",marginBottom:"4px"}}>El pago no se aprobó</p>
+            <p style={{fontSize:"13px",color:"#525252",lineHeight:1.5}}>
+              Tu carrito sigue acá. Probá con otra tarjeta o medio de pago, o elegí transferencia.
+            </p>
+          </div>
+        )}
+        <h1 className="co-titulo">{esRetiro ? "Tus datos" : "Datos de envío"}</h1>
         {loggedInEmail && (
           <p style={{fontSize:"13px",color:"#737373",marginBottom:"24px"}}>
             Ingresaste como <strong style={{color:"#0A0A0A"}}>{loggedInEmail}</strong> · usamos tus datos guardados
@@ -234,6 +282,39 @@ export default function CheckoutPage() {
             Quiero recibir el estado de mi pedido por WhatsApp
           </label>
         </div>
+        {pickups.length > 0 && (
+          <>
+            <h2 className="co-titulo">Entrega</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 co-fila-fin">
+              {[{ id: "ENVIO" as const, label: "Envío a domicilio", address: "Te lo mandamos a tu casa" }, ...pickups].map((op) => {
+                const activo = delivery === op.id;
+                const costo = op.id === "ENVIO" ? calculateShippingCost(totalPrice()) : 0;
+                return (
+                  <button
+                    key={op.id}
+                    type="button"
+                    onClick={() => setDelivery(op.id)}
+                    aria-pressed={activo}
+                    className="hover-pill"
+                    style={{textAlign:"left",background:"white",cursor:"pointer",padding:"18px",borderRadius:"18px",border: activo ? "2px solid #0A0A0A" : "1px solid #D1D1D1"}}
+                  >
+                    <p style={{display:"flex",justifyContent:"space-between",gap:"12px",fontSize:"15px",fontWeight:"600",marginBottom:"4px",color:"#0A0A0A"}}>
+                      <span>{op.label}</span>
+                      <span style={{fontWeight:500}}>{costo === 0 ? "Gratis" : "$" + costo.toLocaleString("es-AR")}</span>
+                    </p>
+                    <p style={{fontSize:"13px",color:"#737373"}}>{op.address}</p>
+                  </button>
+                );
+              })}
+            </div>
+            {esRetiro && (
+              <p style={{fontSize:"12px",color:"#737373",marginTop:"-8px",marginBottom:"24px"}}>
+                Te avisamos por WhatsApp o mail cuando esté listo para retirar.
+              </p>
+            )}
+          </>
+        )}
+        {!esRetiro && (<>
         <div className="grid grid-cols-2 md:grid-cols-[2fr_1fr_1fr] gap-3 co-fila co-fila-calle">
           <div>
             <label className="co-label">Calle *</label>
@@ -274,6 +355,7 @@ export default function CheckoutPage() {
             <input name="postalCode" autoComplete="postal-code" inputMode="numeric" value={form.postalCode} onChange={handleChange} placeholder="1043" className="co-campo" />
           </div>
         </div>
+        </>)}
         <h2 className="co-titulo">Método de pago</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 co-fila-fin">
           <div
@@ -399,7 +481,7 @@ export default function CheckoutPage() {
           </div>
         )}
         <div style={{display:"flex",justifyContent:"space-between",marginBottom:"4px"}}>
-          <p style={{fontSize:"14px",color:"#737373"}}>Envío</p>
+          <p style={{fontSize:"14px",color:"#737373"}}>{esRetiro ? "Retiro en el local" : "Envío"}</p>
           <p style={{fontSize:"14px",color:shippingCost===0?"#16A34A":"#737373",fontWeight:shippingCost===0?"600":"400"}}>
             {shippingCost === 0 ? "Gratis" : "$" + shippingCost.toLocaleString("es-AR")}
           </p>
