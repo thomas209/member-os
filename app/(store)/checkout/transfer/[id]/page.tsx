@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import CopyButton from "@/components/store/CopyButton";
+import ClearCartOnMount from "@/components/store/ClearCartOnMount";
 import { BANK_CBU, BANK_HOLDER, STORE_WHATSAPP_NUMBER } from "@/lib/bankDetails";
 import { buildWhatsappLink } from "@/lib/whatsapp";
 
@@ -21,6 +22,7 @@ export default async function TransferInstructionsPage({ params }: { params: Pro
 
   return (
     <div style={{ padding: "56px 24px", backgroundColor: "#FAFAFA", minHeight: "70vh" }}>
+      <ClearCartOnMount />
       <div style={{ maxWidth: "480px", margin: "0 auto" }}>
         <div style={{ textAlign: "center", marginBottom: "32px" }}>
           <p style={{ fontSize: "12px", color: "#A3A3A3", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: "6px" }}>

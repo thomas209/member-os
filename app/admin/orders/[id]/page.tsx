@@ -173,12 +173,19 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
 
           {/* Direccion */}
           <div style={{backgroundColor:"white",border:"1px solid #E8E8E8",padding:"24px"}}>
-            <h2 style={{fontSize:"12px",fontWeight:"600",letterSpacing:"0.1em",textTransform:"uppercase",color:"#737373",marginBottom:"16px"}}>Direccion de envio</h2>
+            <h2 style={{fontSize:"12px",fontWeight:"600",letterSpacing:"0.1em",textTransform:"uppercase",color:"#737373",marginBottom:"16px"}}>{address?.retiro ? "Retira en el local" : "Direccion de envio"}</h2>
+            {address?.retiro ? (
+              <p style={{fontSize:"13px",lineHeight:"1.8",color:"#525252"}}>
+                <strong style={{color:"#0A0A0A"}}>{address.retiro}</strong><br/>
+                {address.retiroDireccion}
+              </p>
+            ) : (
             <p style={{fontSize:"13px",lineHeight:"1.8",color:"#525252"}}>
               {address?.street} {address?.number} {address?.floor && "- " + address.floor}<br/>
               {address?.city}, {address?.province}<br/>
               CP {address?.postalCode}
             </p>
+            )}
           </div>
         </div>
       </div>

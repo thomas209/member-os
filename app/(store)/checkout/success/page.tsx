@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import PurchaseTracker from "@/components/PurchaseTracker";
+import ClearCartOnMount from "@/components/store/ClearCartOnMount";
 
 export const metadata: Metadata = {
   title: "Pedido confirmado",
@@ -31,6 +32,7 @@ export default async function SuccessPage({ searchParams }: { searchParams: Prom
 
   return (
     <div style={{maxWidth:"600px",margin:"80px auto",padding:"48px"}}>
+      <ClearCartOnMount />
       {pagoAprobado && (
         <PurchaseTracker
           orderId={order.id}
