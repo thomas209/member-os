@@ -2,6 +2,7 @@ import { NextResponse, NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
 import { calcularCaja, CARD_TYPES } from "@/lib/cashClose";
+import { BILLETES } from "@/lib/billetes";
 
 // Cierra la sesion de caja abierta: compara el efectivo contado a mano
 // contra lo esperado (apertura + ventas en efectivo de la sesion).
@@ -43,6 +44,16 @@ export async function POST(request: NextRequest) {
       if (posnetRaw[t] !== "" && posnetRaw[t] !== null && posnetRaw[t] !== undefined && Number.isFinite(v) && v >= 0) posnet[t] = v;
     }
 
+    // Detalle del contador de billetes (opcional). Solo se guarda si suma lo contado.
+    const billetesRaw = body.billetes && typeof body.billetes === "object" ? body.billetes : {};
+    const billetes: Record<string, number> = {};
+    for (const k of [...BILLETES.map(String), "otros"]) {
+      const v = Number(billetesRaw[k]);
+      if (Number.isInteger(v) && v > 0) billetes[k] = v;
+    }
+    const sumaBilletes = Object.entries(billetes).reduce((a, [k, v]) => a + (k === "otros" ? v : Number(k) * v), 0);
+    const guardarBilletes = sumaBilletes > 0 && sumaBilletes === counted;
+
     // Transferencias tildadas contra el banco / Mercado Pago
     const tildadas = new Set<string>(Array.isArray(body.transferenciasOk) ? body.transferenciasOk.map(String) : []);
     const transferenciasPendientes = c.transferencias.filter((t) => !tildadas.has(t.id)).map((t) => ({ orderNumber: t.orderNumber, monto: t.monto }));
@@ -73,6 +84,7 @@ export async function POST(request: NextRequest) {
           transferenciasPendientes,
           ...(fondo !== null ? { fondo, aRetirar } : {}),
           ...(motivo ? { motivo } : {}),
+          ...(guardarBilletes ? { billetes } : {}),
         },
         closedByName: closedByName || null,
       },
@@ -83,6 +95,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       session: { id: session.id },
+      openingAmount: Number(session.openingAmount),
       expectedCash,
       counted,
       difference,
@@ -93,6 +106,7 @@ export async function POST(request: NextRequest) {
       fondo,
       aRetirar,
       motivo,
+      ...(guardarBilletes ? { billetes } : {}),
       mov,
       orderCount: c.orderCount,
       closedByName,

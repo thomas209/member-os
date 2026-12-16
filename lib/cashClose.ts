@@ -1,14 +1,16 @@
 // Calculo de una caja (lo usan la pantalla de cierre y el cierre guardado, asi dan igual):
 // totales por medio, tarjeta separada como el posnet, transferencias para tildar,
 // retiros/gastos y efectivo esperado.
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { breakdown, readCardType, readSplit, CARD_TYPES, type CardType } from "@/lib/payment-split";
 import { netoMovimientos } from "@/lib/cashMovements";
 
 export type TarjetaPorTipo = Record<CardType | "SIN_TIPO", number>;
 
-export async function calcularCaja(sessionId: string, openingAmount: number) {
-  const orders = await prisma.order.findMany({
+// db: para calcular adentro de una transaccion (ej. al anular una venta de una caja cerrada).
+export async function calcularCaja(sessionId: string, openingAmount: number, db: Prisma.TransactionClient = prisma) {
+  const orders = await db.order.findMany({
     where: { cashRegisterSessionId: sessionId, status: { not: "CANCELLED" } },
     select: { id: true, orderNumber: true, createdAt: true, paymentMethod: true, paymentSplit: true, total: true, guestFirstName: true, guestLastName: true },
     orderBy: { createdAt: "asc" },
@@ -33,7 +35,7 @@ export async function calcularCaja(sessionId: string, openingAmount: number) {
     }
   }
 
-  const movements = await prisma.cashMovement.findMany({ where: { sessionId }, orderBy: { createdAt: "asc" } });
+  const movements = await db.cashMovement.findMany({ where: { sessionId }, orderBy: { createdAt: "asc" } });
   const mov = netoMovimientos(movements);
   const expectedCash = openingAmount + totals.EFECTIVO + mov.neto;
 

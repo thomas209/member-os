@@ -1,5 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
+import { diaAR, esDeOtroDia } from "@/lib/diaAR";
 import { buildWhatsappLink } from "@/lib/whatsapp";
 import CierreCaja from "@/components/pos/CierreCaja";
 import { CARD_TYPES, type CardType } from "@/lib/payment-split";
@@ -263,6 +264,9 @@ export default function PosPage() {
   };
 
   // --- Historial de ventas del turno ---
+  // Caja que quedo abierta de otro dia: se avisa arriba y antes de cobrar
+  const [avisoCajaVieja, setAvisoCajaVieja] = useState(false);
+  const cajaVieja = !!cashSession && esDeOtroDia(cashSession.openedAt);
   const [showSalesModal, setShowSalesModal] = useState(false);
   const [salesList, setSalesList] = useState<
     { id: string; orderNumber: number; createdAt: string; paymentMethod: string | null; paymentLabel?: string; total: number; itemCount: number; status: string; sellerName?: string | null }[] | null
@@ -437,7 +441,9 @@ export default function PosPage() {
     setCloseSummary(null);
     setCloseResult(null);
     setClosingCountInput("");
-    setCart([]);
+    // Si se cierra una caja de otro dia con una venta a medio armar, el carrito se
+    // conserva para cobrarla en la caja nueva.
+    if (!cajaVieja) setCart([]);
     setLastScanned(null);
     setLastSale(null);
     setCashSession(null);
@@ -781,12 +787,16 @@ export default function PosPage() {
     setCart((prev) => prev.map((p) => (p.variantId === variantId ? { ...p, qty } : p)));
   };
 
-  const openPaymentModal = () => {
+  const openPaymentModal = (cobrarIgual = false) => {
     if (cart.length === 0) return;
     // Se puede escanear y ver stock sin caja abierta, pero para cobrar hace falta una sesion
     if (!cashSession) {
       setOpenCashError("");
       setShowOpenModal(true);
+      return;
+    }
+    if (cajaVieja && !cobrarIgual) {
+      setAvisoCajaVieja(true);
       return;
     }
     setSelectedMethod(null);
@@ -991,7 +1001,7 @@ export default function PosPage() {
                 onClick={openSalesModal}
                 style={{ padding: "8px 14px", fontSize: "12px", fontWeight: "600", backgroundColor: "white", color: "#0A0A0A", border: "1px solid #E8E8E8", borderRadius: "8px", cursor: "pointer" }}
               >
-                <span className="pos-long">Ventas de hoy</span><span className="pos-short">🧾 Ventas</span>
+                <span className="pos-long">Ventas del turno</span><span className="pos-short">🧾 Ventas</span>
               </button>
               <button
                 onClick={() => { setMovError(""); setMovOk(""); setShowMovModal(true); }}
@@ -1016,6 +1026,15 @@ export default function PosPage() {
           )}
         </div>
 
+        {cajaVieja && cashSession && (
+          <div role="alert" style={{ backgroundColor: "white", border: "1px solid #0A0A0A", borderRadius: "8px", padding: "12px 14px", marginBottom: "12px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", fontSize: "13px" }}>
+            <span><b>La caja quedó abierta desde el {diaAR(cashSession.openedAt)}.</b> Cerrala y abrí una nueva para que las ventas de hoy queden aparte.</span>
+            <button onClick={openCloseModal}
+              style={{ padding: "10px 14px", fontSize: "12px", fontWeight: "600", backgroundColor: "#0A0A0A", color: "white", border: "none", borderRadius: "8px", cursor: "pointer", whiteSpace: "nowrap" }}>
+              Cerrar caja
+            </button>
+          </div>
+        )}
         {movOk && (
           <div style={{ backgroundColor: "#F4F4F4", border: "1px solid #E8E8E8", borderRadius: "8px", padding: "10px 14px", marginBottom: "12px", display: "flex", justifyContent: "space-between", fontSize: "13px" }}>
             <span>✓ {movOk}</span>
@@ -1295,7 +1314,7 @@ export default function PosPage() {
             <p style={{ fontSize: "12px", color: "#737373" }}>Carrito ({cart.reduce((a, i) => a + i.qty, 0)}) · ver ↓</p>
             <p style={{ fontSize: "17px", fontWeight: 700 }}>${Math.round(total).toLocaleString("es-AR")}</p>
           </button>
-          <button onClick={openPaymentModal} disabled={cart.length === 0}
+          <button onClick={() => openPaymentModal()} disabled={cart.length === 0}
             style={{ padding: "14px 24px", fontSize: "15px", fontWeight: 700, borderRadius: "12px", border: "none", backgroundColor: cart.length ? "#0A0A0A" : "#E8E8E8", color: cart.length ? "white" : "#A3A3A3" }}>
             Cobrar
           </button>
@@ -1324,7 +1343,7 @@ export default function PosPage() {
             <span style={{ fontSize: "20px", fontWeight: "700" }}>${total.toLocaleString("es-AR")}</span>
           </div>
           <button
-            onClick={openPaymentModal}
+            onClick={() => openPaymentModal()}
             disabled={cart.length === 0}
             style={{
               width: "100%",
@@ -1719,6 +1738,26 @@ export default function PosPage() {
         </div>
       )}
 
+      {/* AVISO ANTES DE COBRAR: la caja abierta es de otro dia */}
+      {avisoCajaVieja && cashSession && (
+        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, padding: "16px" }}>
+          <div style={{ backgroundColor: "white", borderRadius: "12px", padding: "24px", width: "100%", maxWidth: "400px" }}>
+            <h2 style={{ fontSize: "18px", fontWeight: "700", marginBottom: "8px" }}>La caja es de otro día</h2>
+            <p style={{ fontSize: "14px", color: "#525252", marginBottom: "20px", lineHeight: 1.5 }}>
+              Está abierta desde el {diaAR(cashSession.openedAt)}. Si cobrás ahora, esta venta se suma a ese cierre. Si la cerrás, lo que tenés en el carrito no se pierde.
+            </p>
+            <button onClick={() => { setAvisoCajaVieja(false); openCloseModal(); }}
+              style={{ width: "100%", padding: "14px", fontSize: "14px", fontWeight: "700", backgroundColor: "#0A0A0A", color: "white", border: "none", borderRadius: "8px", cursor: "pointer", marginBottom: "8px" }}>
+              Cerrar esa caja
+            </button>
+            <div style={{ display: "flex", gap: "8px" }}>
+              <button onClick={() => setAvisoCajaVieja(false)} style={{ flex: 1, padding: "12px", fontSize: "13px", fontWeight: "600", borderRadius: "8px", cursor: "pointer", backgroundColor: "white", color: "#737373", border: "1px solid #E8E8E8" }}>Volver</button>
+              <button onClick={() => { setAvisoCajaVieja(false); openPaymentModal(true); }} style={{ flex: 1, padding: "12px", fontSize: "13px", fontWeight: "600", borderRadius: "8px", cursor: "pointer", backgroundColor: "white", color: "#0A0A0A", border: "1px solid #0A0A0A" }}>Cobrar igual</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* MODAL DE CIERRE DE CAJA (components/pos/CierreCaja.tsx) */}
       {showCloseModal && cashSession && (
         <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, padding: "16px" }}>
@@ -1733,7 +1772,7 @@ export default function PosPage() {
         <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, padding: "16px" }}>
           <div style={{ backgroundColor: "white", borderRadius: "12px", padding: "24px", width: "100%", maxWidth: "440px", maxHeight: "80vh", display: "flex", flexDirection: "column" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-              <h2 style={{ fontSize: "18px", fontWeight: "700" }}>Ventas de hoy</h2>
+              <h2 style={{ fontSize: "18px", fontWeight: "700" }}>Ventas del turno</h2>
               <button onClick={() => setShowSalesModal(false)} style={{ background: "none", border: "none", color: "#737373", cursor: "pointer", fontSize: "18px" }}>×</button>
             </div>
 
@@ -1741,10 +1780,20 @@ export default function PosPage() {
               {loadingSales ? (
                 <p style={{ fontSize: "13px", color: "#737373" }}>Cargando...</p>
               ) : salesList && salesList.length > 0 ? (
-                salesList.map((s) => {
+                salesList.map((s, i) => {
                   const voided = s.status === "CANCELLED";
+                  // Separador por dia con su total (la lista viene de la mas nueva a la mas vieja)
+                  const dia = diaAR(s.createdAt);
+                  const primeraDelDia = i === 0 || diaAR(salesList[i - 1].createdAt) !== dia;
                   return (
-                    <div key={s.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: "1px solid #F4F4F4", opacity: voided ? 0.5 : 1 }}>
+                    <div key={s.id}>
+                    {primeraDelDia && (
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", fontWeight: "700", padding: i === 0 ? "0 0 6px" : "18px 0 6px", borderBottom: "1px solid #E8E8E8" }}>
+                        <span>{esDeOtroDia(s.createdAt) ? dia : "Hoy"}</span>
+                        <span>${salesList.filter((x) => x.status !== "CANCELLED" && diaAR(x.createdAt) === dia).reduce((sum, x) => sum + x.total, 0).toLocaleString("es-AR")}</span>
+                      </div>
+                    )}
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: "1px solid #F4F4F4", opacity: voided ? 0.5 : 1 }}>
                       <div>
                         <p style={{ fontSize: "13px", fontWeight: "600", textDecoration: voided ? "line-through" : "none" }}>
                           Venta #{s.orderNumber} · {s.itemCount} {s.itemCount === 1 ? "producto" : "productos"}
@@ -1765,6 +1814,7 @@ export default function PosPage() {
                           Ver
                         </a>
                       </div>
+                    </div>
                     </div>
                   );
                 })

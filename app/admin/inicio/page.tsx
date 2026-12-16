@@ -3,6 +3,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { rangoDiaAR } from "@/lib/dailySummary";
 import { COUNTED_ORDER_STATUSES } from "@/lib/customerCrm";
+import { esDeOtroDia } from "@/lib/diaAR";
 
 // Inicio: lo primero que se ve al entrar al panel. Lo de hoy y lo que hay que hacer,
 // cada cosa con un link directo para resolverla.
@@ -71,7 +72,8 @@ export default async function InicioPage() {
           {caja ? (
             <>
               <p style={{ fontSize: "18px", fontWeight: 700, color: "#16A34A" }}>● Abierta</p>
-              <p style={{ fontSize: "13px", color: "#525252", marginTop: "4px" }}>Desde las {hora(caja.openedAt)} · {caja.openedBy.firstName}</p>
+              <p style={{ fontSize: "13px", color: "#525252", marginTop: "4px" }}>Desde {esDeOtroDia(caja.openedAt) ? "el " + fecha(caja.openedAt) + " a las" : "las"} {hora(caja.openedAt)} · {caja.openedBy.firstName}</p>
+              {esDeOtroDia(caja.openedAt) && <p style={{ fontSize: "13px", fontWeight: 600, marginTop: "6px" }}>Quedó abierta de otro día: conviene cerrarla.</p>}
             </>
           ) : (
             <>
