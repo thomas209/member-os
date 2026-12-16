@@ -1,6 +1,7 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { diaAR, esDeOtroDia } from "@/lib/diaAR";
+import VentaFila, { type VentaItem } from "@/components/pos/VentaFila";
 import { buildWhatsappLink } from "@/lib/whatsapp";
 import CierreCaja from "@/components/pos/CierreCaja";
 import { CARD_TYPES, type CardType } from "@/lib/payment-split";
@@ -269,7 +270,7 @@ export default function PosPage() {
   const cajaVieja = !!cashSession && esDeOtroDia(cashSession.openedAt);
   const [showSalesModal, setShowSalesModal] = useState(false);
   const [salesList, setSalesList] = useState<
-    { id: string; orderNumber: number; createdAt: string; paymentMethod: string | null; paymentLabel?: string; total: number; itemCount: number; status: string; sellerName?: string | null }[] | null
+    { id: string; orderNumber: number; createdAt: string; paymentMethod: string | null; paymentLabel?: string; total: number; itemCount: number; status: string; sellerName?: string | null; customer?: string; items?: VentaItem[] }[] | null
   >(null);
   const [loadingSales, setLoadingSales] = useState(false);
 
@@ -1793,28 +1794,15 @@ export default function PosPage() {
                         <span>${salesList.filter((x) => x.status !== "CANCELLED" && diaAR(x.createdAt) === dia).reduce((sum, x) => sum + x.total, 0).toLocaleString("es-AR")}</span>
                       </div>
                     )}
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: "1px solid #F4F4F4", opacity: voided ? 0.5 : 1 }}>
-                      <div>
-                        <p style={{ fontSize: "13px", fontWeight: "600", textDecoration: voided ? "line-through" : "none" }}>
-                          Venta #{s.orderNumber} · {s.itemCount} {s.itemCount === 1 ? "producto" : "productos"}
-                          {voided && <span style={{ marginLeft: "8px", fontSize: "10px", fontWeight: "700", color: "#DC2626", textDecoration: "none" }}>ANULADA</span>}
-                        </p>
-                        <p style={{ fontSize: "11px", color: "#737373" }}>
-                          {new Date(s.createdAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" })} · {s.paymentLabel || PAYMENT_LABELS[(s.paymentMethod as PaymentMethod) || "EFECTIVO"] || s.paymentMethod}{s.sellerName ? " · " + s.sellerName.split(" ")[0] : ""}
-                        </p>
-                      </div>
-                      <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                        <span style={{ fontSize: "13px", fontWeight: "700", textDecoration: voided ? "line-through" : "none" }}>${s.total.toLocaleString("es-AR")}</span>
-                        <a
-                          href={"/admin/pos/receipt/" + s.id}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          style={{ fontSize: "11px", fontWeight: "600", color: "#0A0A0A", textDecoration: "underline" }}
-                        >
-                          Ver
-                        </a>
-                      </div>
-                    </div>
+                    <VentaFila
+                      id={s.id}
+                      orderNumber={s.orderNumber}
+                      customer={s.customer || ""}
+                      items={s.items || []}
+                      detalle={new Date(s.createdAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" }) + " · " + (s.paymentLabel || PAYMENT_LABELS[(s.paymentMethod as PaymentMethod) || "EFECTIVO"] || s.paymentMethod) + (s.sellerName ? " · vendió " + s.sellerName.split(" ")[0] : "")}
+                      total={s.total}
+                      voided={voided}
+                    />
                     </div>
                   );
                 })
