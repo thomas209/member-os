@@ -20,6 +20,7 @@ const SECTIONS: Section[] = [
   { href: "/admin/pos", label: "Caja", icon: "qr", tabs: [
     { href: "/admin/pos", label: "Caja" },
     { href: "/admin/pos/cash-history", label: "Cierres" },
+    { href: "/admin/pos/resumen", label: "Resumen del mes" },
   ]},
   // Todo producto entra por el local (carga rapida) o como encargo, y se publica en la web
   // cuando tiene foto de estudio. Stock y etiquetas son de los mismos productos: van aca.

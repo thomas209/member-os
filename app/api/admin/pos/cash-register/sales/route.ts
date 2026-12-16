@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { paymentLabel } from "@/lib/payment-split";
+import { VENTA_ITEMS_SELECT, ventaItems, nombreCliente } from "@/components/pos/VentaFila";
 
 // Historial de ventas de la sesion de caja abierta (o de una sesion
 // puntual si se pasa sessionId), para el panel "Ventas de hoy" del POS.
@@ -20,7 +21,7 @@ export async function GET(request: Request) {
     const orders = await prisma.order.findMany({
       where: { cashRegisterSessionId: sessionId },
       orderBy: { createdAt: "desc" },
-      include: { items: { select: { quantity: true } } },
+      include: { items: VENTA_ITEMS_SELECT },
     });
 
     return NextResponse.json({
@@ -37,6 +38,8 @@ export async function GET(request: Request) {
         itemCount: o.items.reduce((sum, i) => sum + i.quantity, 0),
         status: o.status,
         sellerName: o.sellerName,
+        customer: nombreCliente(o),
+        items: ventaItems(o.items),
       })),
     });
   } catch (error) {

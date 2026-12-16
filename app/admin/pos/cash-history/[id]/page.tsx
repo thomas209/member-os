@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import { breakdown, paymentLabel } from "@/lib/payment-split";
 import { netoMovimientos, CASH_MOVEMENT_LABELS } from "@/lib/cashMovements";
+import VentaFila, { VENTA_ITEMS_SELECT, ventaItems, nombreCliente } from "@/components/pos/VentaFila";
 import ResumenCierre, { type DatosCierre } from "@/components/pos/ResumenCierre";
 
 const PAYMENT_LABELS: Record<string, string> = {
@@ -22,7 +23,7 @@ export default async function CashHistoryDetailPage({ params }: { params: Promis
       cashMovements: { orderBy: { createdAt: "asc" } },
       orders: {
         orderBy: { createdAt: "desc" },
-        include: { items: { select: { quantity: true } } },
+        include: { items: VENTA_ITEMS_SELECT },
       },
     },
   });
@@ -193,33 +194,20 @@ export default async function CashHistoryDetailPage({ params }: { params: Promis
 
       <h2 style={{ fontSize: "13px", fontWeight: "600", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: "16px", color: "#737373" }}>Ventas del turno</h2>
       <div style={{ backgroundColor: "white", border: "1px solid #E8E8E8" }}>
-        {session.orders.map((o) => {
-          const voided = o.status === "CANCELLED";
-          return (
-            <div key={o.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 20px", borderBottom: "1px solid #F4F4F4", opacity: voided ? 0.5 : 1 }}>
-              <div>
-                <p style={{ fontSize: "13px", fontWeight: "600", textDecoration: voided ? "line-through" : "none" }}>
-                  Venta #{o.orderNumber} · {o.items.reduce((s, i) => s + i.quantity, 0)} productos
-                  {voided && <span style={{ marginLeft: "8px", fontSize: "10px", fontWeight: "700", color: "#DC2626", textDecoration: "none" }}>ANULADA</span>}
-                </p>
-                <p style={{ fontSize: "11px", color: "#737373" }}>
-                  {new Date(o.createdAt).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" })} · {paymentLabel(o.paymentMethod || "EFECTIVO", o.paymentSplit)}{o.sellerName ? " · " + o.sellerName.split(" ")[0] : ""}
-                </p>
-              </div>
-              <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-                <span style={{ fontSize: "13px", fontWeight: "700", textDecoration: voided ? "line-through" : "none" }}>${Number(o.total).toLocaleString("es-AR")}</span>
-                <a
-                  href={"/admin/pos/receipt/" + o.id}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ fontSize: "12px", fontWeight: "600", color: "#0A0A0A", textDecoration: "underline" }}
-                >
-                  Comprobante
-                </a>
-              </div>
-            </div>
-          );
-        })}
+        {session.orders.map((o) => (
+          <VentaFila
+            key={o.id}
+            id={o.id}
+            orderNumber={o.orderNumber}
+            customer={nombreCliente(o)}
+            items={ventaItems(o.items)}
+            detalle={new Date(o.createdAt).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" }) + " · " + paymentLabel(o.paymentMethod || "EFECTIVO", o.paymentSplit) + (o.sellerName ? " · vendió " + o.sellerName.split(" ")[0] : "")}
+            total={Number(o.total)}
+            voided={o.status === "CANCELLED"}
+            linkLabel="Comprobante"
+            padding="14px 16px"
+          />
+        ))}
         {session.orders.length === 0 && (
           <div style={{ padding: "32px", textAlign: "center", fontSize: "13px", color: "#737373" }}>
             No hubo ventas en este turno
