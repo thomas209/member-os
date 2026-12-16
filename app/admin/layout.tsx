@@ -28,6 +28,7 @@ const SECTIONS: Section[] = [
     { href: "/admin/products", label: "Productos" },
     { href: "/admin/publicar", label: "Para publicar" },
     { href: "/admin/stock/cargar", label: "Carga rápida" },
+    { href: "/admin/arte/cargar", label: "Cargar obra" },
     { href: "/admin/stock", label: "Stock" },
     { href: "/admin/labels", label: "Etiquetas" },
     { href: "/admin/brands", label: "Marcas" },

@@ -1,4 +1,5 @@
 "use client";
+import { textoTalle } from "@/lib/sizes";
 import Link from "next/link";
 import { useCartStore } from "@/store/cart";
 import { FREE_SHIPPING_THRESHOLD } from "@/lib/shipping";
@@ -43,7 +44,7 @@ export default function CartDrawer() {
                     <div className="cart-info">
                       <p className="cart-marca">{item.brand}</p>
                       <p className="cart-nombre">{item.name}</p>
-                      <p className="cart-detalle">Talle {item.size}{item.isEncargo ? " · Por encargo" : ""}</p>
+                      <p className="cart-detalle">{textoTalle(item.size)}{item.isEncargo ? " · Por encargo" : ""}</p>
                       <div className="cart-fila">
                         <div className="cart-cant">
                           <button onClick={() => updateQuantity(item.variantId, item.quantity - 1)} aria-label="Quitar una unidad">−</button>

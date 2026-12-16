@@ -605,3 +605,131 @@ body.nav-cargando .store-root > main { opacity: 0.4; transition: opacity 0.3s ea
 /* Pie de la tienda: 4 columnas en compu, apiladas en el celu */
 .store-footer-grid { display: grid; grid-template-columns: 1fr; gap: 28px; }
 @media (min-width: 768px) { .store-footer-grid { grid-template-columns: repeat(4, 1fr); gap: 32px; } }
+
+/* =====================
+   SECCION ARTE (/arte y ficha de cuadros y figuras)
+   Cada obra cuelga de una "pared" gris: la card es redondeada como en el resto
+   de la tienda, pero las puntas del cuadro quedan rectas.
+===================== */
+.arte { --lado: 16px; }
+.arte a { color: inherit; text-decoration: none; }
+.arte-rotulo { font-family: var(--font-name), ui-monospace, 'SF Mono', Menlo, monospace; font-weight: 500; text-transform: uppercase; letter-spacing: 0.1em; }
+.arte-hero { position: relative; height: 540px; overflow: hidden; background: #F0F0F0; }
+.arte-hero-sin { height: 260px; }
+.arte-hero > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 42% 50%; }
+.arte-hero-cartel { position: absolute; left: 0; bottom: 0; background: #FFFFFF; width: 300px; max-width: calc(100% - 48px); padding: 24px 24px 22px var(--lado); }
+.arte-hero-cartel h1 { font-size: 72px; font-weight: 700; letter-spacing: -0.05em; line-height: 0.9; margin-bottom: 12px; }
+.arte-hero-cartel p { font-size: 16px; line-height: 1.45; color: #404040; }
+.arte-seccion { padding: 56px var(--lado) 0; }
+.arte-seccion-figuras { padding: 72px var(--lado) 64px; }
+.arte-titulo { font-size: 13px; line-height: 1.4; padding-bottom: 16px; border-bottom: 1px solid #E8E8E8; }
+.arte-titulo span { font-weight: 400; color: #737373; }
+.arte-muro { display: grid; gap: 40px; padding-top: 40px; }
+.arte-obra, .arte-figura { min-width: 0; }
+.arte-pared { position: relative; border-radius: 18px; background: #F0F0F0; padding: 62px 28px 44px; }
+.arte-pared-link { display: block; }
+.arte-cuadro { display: block; border: 6px solid #FFFFFF; object-fit: cover; box-shadow: 0 18px 30px -12px rgba(0,0,0,0.35), 0 2px 5px rgba(0,0,0,0.12); }
+.arte-pared .arte-cuadro { width: 100%; height: auto; }
+.arte-cartela { display: flex; justify-content: space-between; gap: 16px; padding-top: 18px; }
+.arte-cartela-izq { min-width: 0; }
+.arte-cartela-der { text-align: right; flex-shrink: 0; }
+.arte-autor { font-size: 11px; line-height: 1.4; color: #666666; margin-bottom: 6px; }
+.arte-nombre { font-size: 15px; line-height: 1.35; margin-bottom: 8px; }
+.arte-precio { font-size: 16px; line-height: 1.35; margin: 21px 0 8px; }
+.arte-dato { font-size: 14px; line-height: 1.5; color: #595959; }
+.arte-figuras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 12px; padding-top: 24px; }
+.arte-figura-foto { position: relative; height: 218px; border-radius: 18px; background: #F0F0F0; overflow: hidden; margin-bottom: 16px; }
+.arte-figura-foto img { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: top; mix-blend-mode: multiply; }
+.arte-nombre-figura { font-size: 13px; line-height: 1.35; margin-bottom: 8px; }
+.arte-precio-figura { font-size: 15px; margin-bottom: 4px; }
+.arte-contacto { background: #0A0A0A; color: #FFFFFF; padding: 44px var(--lado) 48px; display: flex; flex-wrap: wrap; gap: 28px; align-items: end; justify-content: space-between; }
+.arte-contacto div { max-width: 560px; }
+.arte-contacto h2 { font-size: 28px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; margin-bottom: 12px; }
+.arte-contacto p { font-size: 16px; line-height: 1.5; color: #D1D1D1; }
+.arte-contacto a { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 28px; border-radius: 999px; background: #FFFFFF; color: #0A0A0A; font-size: 17px; }
+.arte-contacto a:focus-visible { outline-color: #FFFFFF; }
+
+.arte-ficha { padding: 0 var(--lado) 64px; }
+.arte-migas { display: flex; align-items: center; gap: 8px; min-height: 48px; font-size: 13px; color: #666666; white-space: nowrap; }
+.arte-migas [aria-current] { color: #0A0A0A; overflow: hidden; text-overflow: ellipsis; }
+.arte-ficha-foto { position: relative; min-width: 0; }
+.arte-visor { position: relative; height: 400px; border-radius: 18px; background: #EFEFEF; overflow: hidden; }
+.arte-visor-obra { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 56px 26px 36px; }
+.arte-visor-obra .arte-cuadro { max-width: 100%; max-height: 100%; width: auto; height: auto; }
+.arte-visor-detalle { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.arte-visor-figura img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: top; mix-blend-mode: multiply; }
+.arte-vistas { display: flex; }
+.arte-vistas button { flex: 1; min-height: 48px; border: none; border-bottom: 2px solid #E8E8E8; background: none; font: inherit; font-size: 15px; font-weight: 500; color: #666666; cursor: pointer; }
+.arte-vistas button[aria-pressed="true"] { color: #0A0A0A; border-color: #0A0A0A; }
+.arte-ambiente { --sillon: 260px; --piso: 74px; position: absolute; inset: 0; background: #DDDDDB; }
+.arte-piso { position: absolute; left: 0; right: 0; bottom: 0; height: var(--piso); background: #B5AFA6; }
+.arte-sillon { position: absolute; left: 50%; bottom: calc(var(--piso) / 3); width: var(--sillon); transform: translateX(-50%); }
+.arte-ambiente-cuadro { position: absolute; left: 0; right: 0; top: 24px; bottom: calc(var(--piso) / 3 + var(--sillon) * 0.307 + 18px); display: flex; align-items: center; justify-content: center; }
+.arte-ambiente-cuadro .arte-cuadro { width: min(calc(var(--sillon) * var(--rel)), 92%); height: auto; max-height: 100%; border-width: 4px; }
+.arte-escala { position: absolute; left: 14px; bottom: 10px; font-size: 12px; line-height: 1.4; color: #4A463F; }
+.arte-info { padding-top: 32px; }
+.arte-info .arte-autor { font-size: 12px; margin-bottom: 10px; }
+.arte-info h1 { font-size: 22px; line-height: 1.3; margin-bottom: 12px; }
+.arte-info-precio { font-size: 22px; line-height: 1.3; margin-bottom: 4px; }
+.arte-datos { margin: 28px 0; border-top: 1px solid #E8E8E8; font-size: 14px; line-height: 1.4; }
+.arte-datos div { display: flex; justify-content: space-between; gap: 20px; padding: 13px 0; border-bottom: 1px solid #E8E8E8; }
+.arte-datos dt { color: #525252; }
+.arte-datos dd { text-align: right; font-weight: 500; }
+.arte-texto { font-size: 15px; line-height: 1.6; color: #404040; margin-bottom: 28px; white-space: pre-line; max-width: 60ch; }
+.arte-comprar { display: flex; flex-direction: column; gap: 10px; }
+.arte-comprar button, .arte-comprar a { display: flex; align-items: center; justify-content: center; min-height: 54px; border-radius: 999px; border: 1px solid #171717; font: inherit; font-size: 17px; cursor: pointer; transition: background 0.2s, transform 0.2s cubic-bezier(0.32,0.72,0,1); }
+.arte-comprar button { background: #171717; color: #FFFFFF; }
+.arte-comprar button.ok { background: #16A34A; border-color: #16A34A; }
+.arte-comprar button:disabled { background: #F4F4F4; border-color: #F4F4F4; color: #737373; cursor: not-allowed; }
+.arte-comprar button:active:not(:disabled), .arte-comprar a:active { transform: scale(0.98); }
+.arte-comprar p { font-size: 14px; color: #525252; text-align: center; }
+.arte-envio { display: flex; flex-direction: column; gap: 18px; margin-top: 32px; padding-top: 28px; border-top: 1px solid #F0F0F0; }
+.arte-envio > div { display: flex; gap: 14px; align-items: flex-start; }
+.arte-envio svg { flex-shrink: 0; }
+.arte-envio p { font-size: 14px; line-height: 1.5; color: #595959; }
+.arte-envio strong { display: block; font-weight: 600; color: #0A0A0A; }
+.arte-otras { padding-top: 64px; }
+.arte-otras-cuadros { display: grid; gap: 40px; padding-top: 24px; }
+
+@media (hover: hover) {
+  .arte-nombre a:hover, .arte-nombre-figura a:hover, .arte-migas a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+  .arte-comprar button:not(:disabled):not(.ok):hover { background: #404040; }
+  .arte-comprar a:hover { background: #F4F4F4; }
+}
+
+@media (min-width: 768px) {
+  .arte { --lado: clamp(24px, 3.4vw, 48px); }
+  .arte-hero { height: min(660px, 78vh); }
+  .arte-hero-sin { height: 320px; }
+  .arte-hero-cartel { width: 560px; }
+  .arte-hero-cartel h1 { font-size: 128px; }
+  .arte-seccion { padding-top: 112px; max-width: 1536px; margin: 0 auto; }
+  .arte-seccion-figuras { padding-top: 128px; padding-bottom: 112px; }
+  .arte-titulo { font-size: 14px; }
+  /* Muro: de a pares, una grande y una chica, la segunda colgada mas abajo */
+  .arte-muro { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 64px 56px; padding-top: 48px; align-items: start; }
+  .arte-muro .arte-obra { grid-column: span 7; }
+  .arte-muro .arte-obra:nth-child(4n + 2), .arte-muro .arte-obra:nth-child(4n + 3) { grid-column: span 5; }
+  .arte-muro .arte-obra:nth-child(even) { margin-top: 160px; }
+  .arte-pared { padding: 76px 72px 88px; }
+  .arte-nombre { font-size: 17px; }
+  .arte-precio { font-size: 18px; }
+  .arte-figuras { gap: 48px 24px; padding-top: 40px; }
+  .arte-figura-foto { height: clamp(360px, 42vw, 600px); }
+  .arte-contacto { padding-top: 72px; padding-bottom: 80px; }
+  .arte-contacto h2 { font-size: 40px; }
+  .arte-ficha { max-width: 1536px; margin: 0 auto; padding-bottom: 112px; }
+  .arte-migas { min-height: 64px; }
+  .arte-ficha-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 48px clamp(32px, 5vw, 72px); align-items: start; }
+  .arte-visor { height: clamp(480px, 76vh, 760px); }
+  .arte-visor-obra { padding: 64px; }
+  .arte-ambiente { --sillon: clamp(320px, 38vw, 540px); --piso: 130px; }
+  .arte-ambiente-cuadro .arte-cuadro { border-width: 6px; }
+  .arte-info { padding-top: 16px; }
+  .arte-info h1 { font-size: 28px; }
+  .arte-otras { padding-top: 120px; }
+  .arte-otras-cuadros { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px; padding-top: 40px; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .arte-pared { padding: 64px 36px 52px; }
+}

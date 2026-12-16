@@ -16,7 +16,10 @@ export async function POST(request: Request) {
 
     const result = await cloudinary.uploader.upload(base64, {
       folder: "member-os/products",
-      transformation: [
+      // Obras de arte: se guarda la foto entera, sin completar a 4:5 y en la mejor calidad.
+      transformation: formData.get("tipo") === "obra" ? [
+        { width: 2400, height: 2400, crop: "limit", quality: "auto:best", format: "jpg" },
+      ] : [
         // "pad": no recorta el producto; completa hasta 4:5 con el color del borde de la foto
         { width: 1200, height: 1500, crop: "pad", background: "auto" },
         { format: "webp", quality: "auto" },

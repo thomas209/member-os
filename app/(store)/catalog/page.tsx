@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { unstable_cache } from "next/cache";
 import { TAG_TIENDA } from "@/lib/storeCache";
@@ -133,6 +134,8 @@ const getCatalogo = unstable_cache(
 
 export default async function CatalogPage({ searchParams }: { searchParams: Promise<CatalogSearchParams> }) {
   const { category, brand, gender, q, sort, page: pageParam, encargo } = await searchParams;
+  // Arte tiene su propia seccion. Con mas filtros (marca, busqueda) sigue el catalogo.
+  if (category === "arte" && !brand && !gender && !q && encargo !== "1") redirect("/arte");
   const page = Math.max(1, parseInt(pageParam || "1", 10) || 1);
   const [{ products, totalCount }, categories, brands] = await Promise.all([
     getCatalogo(JSON.stringify({ category, brand, gender, q, sort: sort || "newest", page, encargo })),

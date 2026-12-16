@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { textoTalle } from "@/lib/sizes";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import PurchaseTracker from "@/components/PurchaseTracker";
@@ -61,7 +62,7 @@ export default async function SuccessPage({ searchParams }: { searchParams: Prom
         <p style={{fontSize:"11px",fontWeight:"600",letterSpacing:"0.1em",textTransform:"uppercase",color:"#737373",marginBottom:"16px"}}>Productos</p>
         {order.items.map((item) => (
           <div key={item.id} style={{display:"flex",justifyContent:"space-between",marginBottom:"8px"}}>
-            <p style={{fontSize:"14px"}}>{item.productName} — Talle {item.size}</p>
+            <p style={{fontSize:"14px"}}>{item.productName} — {textoTalle(item.size)}</p>
             <p style={{fontSize:"14px",fontWeight:"600"}}>${Number(item.unitPrice).toLocaleString("es-AR")}</p>
           </div>
         ))}

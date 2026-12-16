@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { textoTalle } from "@/lib/sizes";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -140,7 +141,7 @@ export default async function SeguimientoPage({ params }: { params: Promise<{ id
       <div style={{ minWidth: 0 }}>
         <p className="sg-label">{it.productBrand}</p>
         <p className="sg-prod-name">{it.productName}</p>
-        <p className="sg-muted">Talle {it.size} · x{it.quantity}{it.isEncargo ? " · Por encargo" : ""}</p>
+        <p className="sg-muted">{textoTalle(it.size)} · x{it.quantity}{it.isEncargo ? " · Por encargo" : ""}</p>
       </div>
     </div>
   );

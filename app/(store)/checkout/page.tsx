@@ -1,4 +1,5 @@
 "use client";
+import { textoTalle } from "@/lib/sizes";
 import { useState, useEffect, useRef } from "react";
 import { trackMeta, metaCookies } from "@/lib/metaPixel";
 import { useCartStore } from "@/store/cart";
@@ -417,7 +418,7 @@ export default function CheckoutPage() {
               </div>
               <div style={{flex:1}}>
                 <p style={{fontSize:"14px",fontWeight:"500"}}>{item.name}</p>
-                <p style={{fontSize:"13px",color:"#737373"}}>Talle {item.size} · {item.quantity} {item.quantity === 1 ? "unidad" : "unidades"}</p>
+                <p style={{fontSize:"13px",color:"#737373"}}>{textoTalle(item.size)} · {item.quantity} {item.quantity === 1 ? "unidad" : "unidades"}</p>
                 {item.isEncargo && (
                   <p style={{fontSize:"11px",color:"#737373",marginTop:"2px"}}>Por encargo</p>
                 )}

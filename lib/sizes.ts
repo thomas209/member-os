@@ -14,3 +14,9 @@ export function ordenarTalles<T extends { size: string }>(variants: T[]): T[] {
   }
   return variants;
 }
+
+// Como se muestra el talle: las cosas de talle unico (cuadros, figuras, carteras)
+// dicen "Único" en vez de "Talle U".
+export function textoTalle(size: string): string {
+  return /^(u|[uú]nico)$/i.test(size.trim()) ? "Único" : "Talle " + size;
+}
