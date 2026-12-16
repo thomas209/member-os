@@ -51,7 +51,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   };
 
   const canVoid = order.channel === "POS" && order.status !== "CANCELLED" && order.cashRegisterSession?.status === "OPEN";
-  const alreadyClosed = order.channel === "POS" && order.status !== "CANCELLED" && order.cashRegisterSession?.status !== "OPEN";
+  const alreadyClosed = order.channel === "POS" && order.status !== "CANCELLED" && order.cashRegisterSession?.status === "CLOSED";
 
   const baseUrl = process.env.NEXT_PUBLIC_URL || "http://localhost:3000";
   const publicReceiptUrl = baseUrl + "/receipt/" + order.id;
@@ -75,11 +75,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         />
 
         {canVoid && <VoidSaleButton orderId={order.id} />}
-        {alreadyClosed && (
-          <p style={{ fontSize: "12px", color: "#A3A3A3", textAlign: "center" }}>
-            La caja de este turno ya esta cerrada, no se puede anular desde aca.
-          </p>
-        )}
+        {alreadyClosed && <VoidSaleButton orderId={order.id} cajaCerrada />}
       </div>
 
       <style>{`
