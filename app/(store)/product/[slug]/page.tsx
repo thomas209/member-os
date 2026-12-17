@@ -12,6 +12,9 @@ import ProductBreadcrumbs from "@/components/store/ProductBreadcrumbs";
 import RelatedProducts, { type RelatedProduct } from "@/components/store/RelatedProducts";
 import ViewContentTracker from "@/components/ViewContentTracker";
 import { offerExtras } from "@/lib/seo";
+import FichaObra from "@/components/arte/FichaObra";
+import { aObra, urlFoto, CATEGORIA_ARTE } from "@/lib/arte";
+import { getObras } from "@/lib/arteDatos";
 
 const SITE_URL = process.env.NEXT_PUBLIC_URL || "https://www.memberclubargentina.com";
 const RELATED_PRODUCTS_LIMIT = 8;
@@ -101,13 +104,19 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const isShoes = product.category.slug === "zapatillas";
   const categoryLabel = isShoes ? `${product.category.name} (zapas)` : product.category.name;
 
+  const obra = product.category.slug === CATEGORIA_ARTE ? aObra(product) : null;
   const title =
     product.metaTitle ||
-    `${product.name} | ${product.category.name} ${product.brand.name} | Member Club`;
+    (obra
+      ? `${product.name} | ${obra.esCuadro ? "Cuadro de" : "Figura de colección"} ${obra.autor} | Member Club`
+      : `${product.name} | ${product.category.name} ${product.brand.name} | Member Club`);
   const description =
     product.metaDescription ||
+    (obra
+      ? [`${product.name}, ${obra.esCuadro ? "cuadro original de" : "figura de colección"} ${obra.autor}`, obra.datos["Técnica"], obra.datos.Medidas, "Envíos a todo el país"].filter(Boolean).join(". ").slice(0, 160)
+      : null) ||
     `${product.description ? product.description + ". " : ""}${categoryLabel} ${product.brand.name} en Member Club Argentina. Envíos a todo el país.`.slice(0, 160);
-  const image = product.images[0]?.url;
+  const image = obra?.foto?.recorte ? urlFoto(obra.foto, 1280) : product.images[0]?.url;
   const url = `${SITE_URL}/product/${product.slug}`;
 
   return {
@@ -121,7 +130,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       url,
       type: "website",
       siteName: "Member Club",
-      images: image ? [{ url: image, width: 1200, height: 1500, alt: product.name }] : undefined,
+      images: image ? [{ url: image, ...(obra ? {} : { width: 1200, height: 1500 }), alt: product.name }] : undefined,
     },
     twitter: {
       card: "summary_large_image",
@@ -139,7 +148,13 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
   if (!product) notFound();
 
-  const relatedProducts = await getRelatedCached({
+  // Cuadros y figuras: ficha propia (sin talles)
+  const obra = product.category.slug === CATEGORIA_ARTE ? aObra(product) : null;
+  const otrasObras = obra
+    ? (await getObras()).filter((o) => o.id !== obra.id && o.esCuadro === obra.esCuadro && (!obra.foto?.recorte || o.foto?.recorte !== obra.foto.recorte))
+    : [];
+
+  const relatedProducts = obra ? [] : await getRelatedCached({
     id: product.id,
     categoryId: product.categoryId,
     brandId: product.brandId,
@@ -158,7 +173,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       product.metaDescription ||
       product.description ||
       `${product.name} de ${product.brand.name} en Member Club.`,
-    image: product.images.map((img) => img.url),
+    image: obra?.foto?.recorte ? [urlFoto(obra.foto, 1280)] : product.images.map((img) => img.url),
     sku: product.id,
     brand: {
       "@type": "Brand",
@@ -188,7 +203,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     "@type": "BreadcrumbList",
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "Inicio", item: `${SITE_URL}/` },
-      { "@type": "ListItem", position: 2, name: product.category.name, item: `${SITE_URL}/catalog?category=${product.category.slug}` },
+      { "@type": "ListItem", position: 2, name: product.category.name, item: obra ? `${SITE_URL}/arte` : `${SITE_URL}/catalog?category=${product.category.slug}` },
       { "@type": "ListItem", position: 3, name: product.name, item: productUrl },
     ],
   };
@@ -211,6 +226,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       price={Number(product.price)}
       category={product.category.name}
     />
+    {obra ? <FichaObra obra={obra} otras={otrasObras} pickupLocation={product.pickupLocation} url={productUrl} /> : <>
     <div className="pdp-wrap">
       <ProductBreadcrumbs
         categoryName={product.category.name}
@@ -278,6 +294,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     </div>
 
     <RelatedProducts products={relatedProducts} />
+    </>}
     </>
   );
 }

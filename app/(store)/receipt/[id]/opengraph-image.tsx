@@ -1,3 +1,4 @@
+import { textoTalle } from "@/lib/sizes";
 import { ImageResponse } from "next/og";
 import QRCode from "qrcode";
 import { prisma } from "@/lib/prisma";
@@ -185,7 +186,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
                   <p style={{ margin: 0, marginBottom: 12 }}>{item.productName}</p>
                   <div style={{ display: "flex", justifyContent: "space-between" }}>
                     <span style={{ color: "#525252" }}>
-                      Talle {item.size} x{item.quantity}
+                      {textoTalle(item.size)} x{item.quantity}
                     </span>
                     <span>${(Number(item.unitPrice) * item.quantity).toLocaleString("es-AR")}</span>
                   </div>

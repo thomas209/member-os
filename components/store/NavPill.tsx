@@ -9,7 +9,7 @@ const ITEMS = [
   { label: "Catálogo", href: "/catalog", match: (p: string, q: URLSearchParams) => p === "/catalog" && !q.get("gender") && q.get("category") !== "arte" },
   { label: "Hombre", href: "/catalog?gender=HOMBRE", match: (p: string, q: URLSearchParams) => p === "/catalog" && q.get("gender") === "HOMBRE" },
   { label: "Mujer", href: "/catalog?gender=MUJER", match: (p: string, q: URLSearchParams) => p === "/catalog" && q.get("gender") === "MUJER" },
-  { label: "Arte", href: "/catalog?category=arte", match: (p: string, q: URLSearchParams) => p === "/catalog" && q.get("category") === "arte" },
+  { label: "Arte", href: "/arte", match: (p: string, _q: URLSearchParams) => p === "/arte" },
 ];
 const ARTE = 3;
 const ROJO = "#DC2626";
