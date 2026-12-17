@@ -205,6 +205,7 @@ export default function CargarObra({ categoryId, brandId, obras }: { categoryId:
       <div style={{ ...bloque, display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
         <div><label style={label} htmlFor="ob-alto">Alto en cm</label><input id="ob-alto" inputMode="decimal" {...campo("alto")} style={input} /></div>
         <div><label style={label} htmlFor="ob-ancho">Ancho en cm</label><input id="ob-ancho" inputMode="decimal" {...campo("ancho")} style={input} /></div>
+        <p style={{ gridColumn: "1 / -1", fontSize: "14px", lineHeight: 1.45, color: "#595959" }}>Con las medidas, el cliente puede verlo en 3D y en su casa a tamaño real.</p>
       </div>
 
       <div style={{ ...bloque, display: "grid", gridTemplateColumns: "2fr 1fr", gap: "12px" }}>

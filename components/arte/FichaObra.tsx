@@ -1,20 +1,26 @@
 import Link from "next/link";
+import QRCode from "qrcode";
 import ProductGallery from "@/components/store/ProductGallery";
 import FavHeart from "@/components/store/FavHeart";
 import VisorObra from "@/components/arte/VisorObra";
 import FotoObra from "@/components/arte/FotoObra";
 import ComprarObra from "@/components/arte/ComprarObra";
+import VerEnCasa from "@/components/arte/VerEnCasa";
+import { PROFUNDIDAD_CM, tiene3d, urlModelo, urlTextura } from "@/lib/arte3d";
 import { CuadroCard, FiguraCard } from "@/components/arte/ObraCard";
 import { FREE_SHIPPING_THRESHOLD } from "@/lib/shipping";
 import { PICKUP_POINTS, pickupsFor } from "@/lib/pickup";
 import { DATOS_OBRA, pesos, type Obra } from "@/lib/arte";
 
 // Ficha de un cuadro o una figura (reemplaza a la ficha de ropa y zapatillas).
-export default function FichaObra({ obra, otras, pickupLocation, url }: { obra: Obra; otras: Obra[]; pickupLocation: string; url: string }) {
+export default async function FichaObra({ obra, otras, pickupLocation, url }: { obra: Obra; otras: Obra[]; pickupLocation: string; url: string }) {
   const datos: [string, string][] = [
     [obra.esCuadro ? "Edición" : "Tipo", obra.etiqueta],
     ...DATOS_OBRA.filter((d) => obra.datos[d]).map((d) => [d, obra.datos[d]!] as [string, string]),
   ];
+  const en3d = tiene3d(obra)
+    ? { medidas: obra.medidas, textura: urlTextura(obra), glb: urlModelo(obra, "glb"), usdz: urlModelo(obra, "usdz"), qr: await QRCode.toString(url + "?ver=3d", { type: "svg", margin: 0 }) }
+    : null;
   return (
     <div className="arte arte-ficha">
       <nav aria-label="Recorrido" className="arte-migas">
@@ -30,6 +36,7 @@ export default function FichaObra({ obra, otras, pickupLocation, url }: { obra: 
               <div className="arte-visor arte-visor-figura"><FotoObra foto={obra.foto} alt={`${obra.nombre}, figura de ${obra.autor}`} sizes="(max-width: 767px) 100vw, 60vw" prioridad /></div>
             ) : <ProductGallery images={obra.fotos.map((u) => ({ url: u }))} productName={obra.nombre} />}
           <FavHeart slug={obra.slug} name={obra.nombre} brand={obra.marca} sizes={obra.variante ? [{ size: obra.variante.size, stock: obra.variante.stock }] : []} hideTag />
+          {en3d && <VerEnCasa nombre={obra.nombre} profundidad={PROFUNDIDAD_CM} {...en3d} />}
         </div>
 
         <div className="arte-info">

@@ -133,7 +133,10 @@ export function aObra(p: ProductoArte): Obra {
     const conArreglo = p.images.find((i) => enderezada(i.url));
     if (conArreglo) {
       const e = enderezada(conArreglo.url)!;
-      foto = { url: conArreglo.url, recorte: e.recorte, proporcion: e.proporcion };
+      // Con las medidas cargadas se lleva a la proporcion real (la foto se saco algo inclinada)
+      const real = medidas ? medidas.ancho / medidas.alto : e.proporcion;
+      const ajuste = medidas ? `/c_scale,w_1290,h_${Math.round(1290 / real)}` : "";
+      foto = { url: conArreglo.url, recorte: e.recorte + ajuste, proporcion: real };
       detalle = { url: conArreglo.url, recorte: `${e.recorte}/${e.detalle}` };
     } else {
       if (medidas) foto.proporcion = medidas.ancho / medidas.alto;
@@ -171,9 +174,10 @@ export const pesos = (n: number) => "$" + n.toLocaleString("es-AR");
 export function sinRepetidas(obras: Obra[]): Obra[] {
   const vistas = new Set<string>();
   return obras.filter((o) => {
-    if (!o.foto?.recorte) return true;
-    if (vistas.has(o.foto.recorte)) return false;
-    vistas.add(o.foto.recorte);
+    const clave = o.foto?.recorte?.split("/c_scale,w_1290")[0];
+    if (!clave) return true;
+    if (vistas.has(clave)) return false;
+    vistas.add(clave);
     return true;
   });
 }

@@ -667,6 +667,10 @@ body.nav-cargando .store-root > main { opacity: 0.4; transition: opacity 0.3s ea
 .arte-ambiente-cuadro { position: absolute; left: 0; right: 0; top: 24px; bottom: calc(var(--piso) / 3 + var(--sillon) * 0.307 + 18px); display: flex; align-items: center; justify-content: center; }
 .arte-ambiente-cuadro .arte-cuadro { width: min(calc(var(--sillon) * var(--rel)), 92%); height: auto; max-height: 100%; border-width: 4px; }
 .arte-escala { position: absolute; left: 14px; bottom: 10px; font-size: 12px; line-height: 1.4; color: #4A463F; }
+.arte-casa { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 20px; padding: 16px 18px; border: 1px solid #D1D1D1; border-radius: 18px; background: #FFFFFF; color: #0A0A0A; font: inherit; font-size: 14px; line-height: 1.45; text-align: left; cursor: pointer; transition: background 0.2s; }
+.arte-casa svg { flex-shrink: 0; }
+.arte-casa span { color: #595959; }
+.arte-casa strong { display: block; font-size: 15px; font-weight: 600; color: #0A0A0A; }
 .arte-info { padding-top: 32px; }
 .arte-info .arte-autor { font-size: 12px; margin-bottom: 10px; }
 .arte-info h1 { font-size: 22px; line-height: 1.3; margin-bottom: 12px; }
@@ -691,7 +695,37 @@ body.nav-cargando .store-root > main { opacity: 0.4; transition: opacity 0.3s ea
 .arte-otras { padding-top: 64px; }
 .arte-otras-cuadros { display: grid; gap: 40px; padding-top: 24px; }
 
+/* Visor 3D: un cuadro de 6 caras hecho con CSS, sin librerias */
+.arte-3d { width: 100%; height: 100%; max-width: none; max-height: none; border: none; background: #F0F0F0; color: #0A0A0A; }
+.arte-3d-caja { display: flex; flex-direction: column; height: 100%; }
+.arte-3d-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; padding-top: calc(14px + env(safe-area-inset-top)); font-size: 14px; line-height: 1.45; color: #595959; }
+.arte-3d-top strong { display: block; font-size: 17px; font-weight: 600; color: #0A0A0A; }
+.arte-3d-top button { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border: none; border-radius: 50%; background: #FFFFFF; color: #0A0A0A; cursor: pointer; }
+.arte-3d-escena { --lado: min(68vw, 50vh); position: relative; flex: 1; min-height: 0; display: grid; place-items: center; perspective: calc(var(--lado) * 3.2); overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.arte-3d-escena.moviendo { cursor: grabbing; }
+.arte-3d-escena:focus-visible { outline-offset: -6px; }
+.arte-3d-carga { position: absolute; font-size: 14px; color: #595959; }
+.arte-3d-cuadro { --w: min(var(--lado), calc(var(--lado) * var(--r))); --h: calc(var(--w) / var(--r)); --d: calc(var(--w) * var(--p)); position: relative; width: var(--w); height: var(--h); transform-style: preserve-3d; transition: transform 0.35s cubic-bezier(0.32,0.72,0,1), opacity 0.3s; }
+.moviendo .arte-3d-cuadro { transition: none; }
+.arte-3d-cuadro img { display: block; width: 100%; height: 100%; transform: translateZ(calc(var(--d) / 2)); pointer-events: none; }
+.arte-3d-cuadro i { position: absolute; backface-visibility: hidden; }
+.arte-3d-cuadro .izq, .arte-3d-cuadro .der { top: 0; width: var(--d); height: 100%; left: calc(50% - var(--d) / 2); }
+.arte-3d-cuadro .arr, .arte-3d-cuadro .aba { left: 0; height: var(--d); width: 100%; top: calc(50% - var(--d) / 2); }
+.arte-3d-cuadro .izq { background: #D8D8D8; transform: rotateY(-90deg) translateZ(calc(var(--w) / 2)); }
+.arte-3d-cuadro .der { background: #E2E2E2; transform: rotateY(90deg) translateZ(calc(var(--w) / 2)); }
+.arte-3d-cuadro .arr { background: #FAFAFA; transform: rotateX(90deg) translateZ(calc(var(--h) / 2)); }
+.arte-3d-cuadro .aba { background: #C4C4C4; transform: rotateX(-90deg) translateZ(calc(var(--h) / 2)); }
+.arte-3d-qr { position: absolute; right: 24px; bottom: 8px; display: flex; align-items: center; gap: 16px; padding: 16px 20px 16px 16px; border-radius: 18px; background: #FFFFFF; font-size: 15px; line-height: 1.4; cursor: default; }
+.arte-3d-qr svg { display: block; width: 112px; height: 112px; }
+.arte-3d-qr p { max-width: 110px; }
+.arte-3d-qr strong { display: block; font-weight: 600; }
+.arte-3d-pie { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px 16px calc(20px + env(safe-area-inset-bottom)); text-align: center; }
+.arte-3d-pie button { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; max-width: 420px; min-height: 54px; border: none; border-radius: 999px; background: #171717; color: #FFFFFF; font: inherit; font-size: 17px; cursor: pointer; }
+.arte-3d-pie p { max-width: 420px; font-size: 14px; line-height: 1.5; color: #525252; }
+@media (prefers-reduced-motion: reduce) { .arte-3d-cuadro { transition: none; } }
+
 @media (hover: hover) {
+  .arte-casa:hover { background: #F4F4F4; }
   .arte-nombre a:hover, .arte-nombre-figura a:hover, .arte-migas a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
   .arte-comprar button:not(:disabled):not(.ok):hover { background: #404040; }
   .arte-comprar a:hover { background: #F4F4F4; }
