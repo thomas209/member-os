@@ -1,7 +1,7 @@
 // Ordena los talles como los espera el cliente, sin depender del orden en que
 // se cargaron: ropa XXS -> XXXL, y numeros de menor a mayor. Si hay algun
 // talle que no reconoce, deja el orden original.
-const ROPA = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "2XL", "XXXL", "3XL"];
+const ROPA = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "2XL", "XXXL", "3XL", "4XL"];
 
 export function ordenarTalles<T extends { size: string }>(variants: T[]): T[] {
   const clave = (s: string) => s.trim().toUpperCase();

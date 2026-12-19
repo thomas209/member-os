@@ -5,7 +5,7 @@ import ImageUpload from "@/components/admin/ImageUpload";
 import { useRouter } from "next/navigation";
 
 const SIZES_ZAPATILLAS = ["36", "37", "38", "39", "40", "41", "42", "43", "44", "45"];
-const SIZES_ROPA = ["XS", "S", "M", "L", "XL", "XXL"];
+const SIZES_ROPA = ["XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL"];
 
 export default function NewProductPage() {
   const router = useRouter();

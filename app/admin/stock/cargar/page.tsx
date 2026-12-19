@@ -8,7 +8,7 @@ import { compressImage } from "@/components/admin/ImageUpload";
 // Si no tiene precio, queda solo como inventario (oculto de la web).
 
 const SIZES_ZAPATILLAS = ["36", "37", "38", "39", "40", "41", "42", "43", "44", "45"];
-const SIZES_ROPA = ["XS", "S", "M", "L", "XL", "XXL"];
+const SIZES_ROPA = ["XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL"];
 
 type Opcion = { id: string; name: string };
 type Existente = {
