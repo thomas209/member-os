@@ -2,6 +2,9 @@ export const dynamic = "force-dynamic";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import DeleteProductButton from "./DeleteProductButton";
+import BuscarProducto from "./BuscarProducto";
+
+const normal = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 // Filtros. "Para publicar" = esta en el local pero no en la web (espera la foto de estudio).
 // "local" se sigue aceptando por los links viejos.
@@ -65,6 +68,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         ))}
       </div>
 
+      <BuscarProducto total={products.length} />
+
       <div className="adm-card" style={{backgroundColor:"white",border:"1px solid #E8E8E8"}}>
         <table className="adm-cards" style={{width:"100%",borderCollapse:"collapse"}}>
           <thead>
@@ -78,7 +83,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
             {products.map((product) => {
               const totalStock = product.variants.reduce((acc, v) => acc + v.stock, 0);
               return (
-                <tr key={product.id} style={{borderBottom:"1px solid #F4F4F4"}}>
+                <tr key={product.id} data-q={normal([product.name, product.brand.name, product.colorName || ""].join(" "))} style={{borderBottom:"1px solid #F4F4F4"}}>
                   <td className="c-main" style={{padding:"16px"}}>
                     <div style={{display:"flex",alignItems:"center",gap:"12px"}}>
                       <div style={{width:"48px",height:"60px",backgroundColor:"#F4F4F4",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center"}}>
