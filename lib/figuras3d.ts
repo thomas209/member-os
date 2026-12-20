@@ -5,9 +5,9 @@
 // para que los celulares no muestren el viejo.
 type Figura3d = { archivo: string; alto: number; v: number };
 
-// Escaneos listos que todavia no tienen producto en la web (cuando se cargue, va arriba con su slug):
-//  - kaws-grande: Kaws gris grande, 66 cm de alto
-const FIGURAS_3D: Record<string, Figura3d> = {};
+const FIGURAS_3D: Record<string, Figura3d> = {
+  "kaws-companion-grey-jz6m": { archivo: "kaws-grande", alto: 66, v: 1 }, // Kaws gris grande
+};
 
 export function figura3d(slug: string) {
   const f = FIGURAS_3D[slug];
