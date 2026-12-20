@@ -6,6 +6,8 @@ import VisorObra from "@/components/arte/VisorObra";
 import FotoObra from "@/components/arte/FotoObra";
 import ComprarObra from "@/components/arte/ComprarObra";
 import VerEnCasa from "@/components/arte/VerEnCasa";
+import VerFigura3d from "@/components/arte/VerFigura3d";
+import { figura3d } from "@/lib/figuras3d";
 import { PROFUNDIDAD_CM, tiene3d, urlModelo, urlTextura } from "@/lib/arte3d";
 import { CuadroCard, FiguraCard } from "@/components/arte/ObraCard";
 import { FREE_SHIPPING_THRESHOLD } from "@/lib/shipping";
@@ -21,6 +23,8 @@ export default async function FichaObra({ obra, otras, pickupLocation, url }: { 
   const en3d = tiene3d(obra)
     ? { medidas: obra.medidas, textura: urlTextura(obra), glb: urlModelo(obra, "glb"), usdz: urlModelo(obra, "usdz"), qr: await QRCode.toString(url + "?ver=3d", { type: "svg", margin: 0 }) }
     : null;
+  const fig3d = obra.esCuadro ? null : figura3d(obra.slug);
+  const qrFigura = fig3d ? await QRCode.toString(url + "?ver=3d", { type: "svg", margin: 0 }) : "";
   return (
     <div className="arte arte-ficha">
       <nav aria-label="Recorrido" className="arte-migas">
@@ -37,6 +41,7 @@ export default async function FichaObra({ obra, otras, pickupLocation, url }: { 
             ) : <ProductGallery images={obra.fotos.map((u) => ({ url: u }))} productName={obra.nombre} />}
           <FavHeart slug={obra.slug} name={obra.nombre} brand={obra.marca} sizes={obra.variante ? [{ size: obra.variante.size, stock: obra.variante.stock }] : []} hideTag />
           {en3d && <VerEnCasa nombre={obra.nombre} profundidad={PROFUNDIDAD_CM} {...en3d} />}
+          {fig3d && <VerFigura3d nombre={obra.nombre} alto={fig3d.alto} glb={fig3d.glb} usdz={fig3d.usdz} qr={qrFigura} />}
         </div>
 
         <div className="arte-info">

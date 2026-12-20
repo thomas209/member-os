@@ -704,6 +704,8 @@ body.nav-cargando .store-root > main { opacity: 0.4; transition: opacity 0.3s ea
 .arte-3d-escena { --lado: min(68vw, 50vh); position: relative; flex: 1; min-height: 0; display: grid; place-items: center; perspective: calc(var(--lado) * 3.2); overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 .arte-3d-escena.moviendo { cursor: grabbing; }
 .arte-3d-escena:focus-visible { outline-offset: -6px; }
+.arte-3d-figura { display: block; cursor: default; touch-action: pan-y; }
+.arte-3d-figura .arte-3d-carga { left: 0; right: 0; top: 45%; text-align: center; }
 .arte-3d-carga { position: absolute; font-size: 14px; color: #595959; }
 .arte-3d-cuadro { --w: min(var(--lado), calc(var(--lado) * var(--r))); --h: calc(var(--w) / var(--r)); --d: calc(var(--w) * var(--p)); position: relative; width: var(--w); height: var(--h); transform-style: preserve-3d; transition: transform 0.35s cubic-bezier(0.32,0.72,0,1), opacity 0.3s; }
 .moviendo .arte-3d-cuadro { transition: none; }
