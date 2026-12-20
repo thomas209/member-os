@@ -28,11 +28,14 @@ const SECTIONS: Section[] = [
     { href: "/admin/products", label: "Productos" },
     { href: "/admin/publicar", label: "Para publicar" },
     { href: "/admin/stock/cargar", label: "Carga rápida" },
-    { href: "/admin/arte/cargar", label: "Cargar obra" },
     { href: "/admin/stock", label: "Stock" },
     { href: "/admin/labels", label: "Etiquetas" },
     { href: "/admin/brands", label: "Marcas" },
     { href: "/admin/categories", label: "Categorías" },
+  ]},
+  // Arte: cuadros (y mas adelante modelos 3D) aparte de zapatillas y ropa.
+  { href: "/admin/arte/cargar", label: "Arte", icon: "cuadro", tabs: [
+    { href: "/admin/arte/cargar", label: "Cuadros" },
   ]},
   { href: "/admin/customers", label: "Clientes", icon: "gente", tabs: [
     { href: "/admin/customers", label: "Clientes" },
@@ -62,7 +65,7 @@ const VENDEDORA_SECTIONS: Section[] = [
 // Las pesadas o que llaman a servicios externos (Etiquetas genera todos los QR; Redes/IA) no.
 const PRECARGAR = new Set([
   "/admin/inicio", "/admin/orders", "/admin/customers", "/admin/products", "/admin/stock",
-  "/admin/brands", "/admin/categories", "/admin/publicar", "/admin/pos", "/admin/pos/cash-history", "/admin/usuarios",
+  "/admin/brands", "/admin/categories", "/admin/publicar", "/admin/pos", "/admin/pos/cash-history", "/admin/usuarios", "/admin/arte/cargar",
 ]);
 
 // Pestaña activa = la de href mas largo que coincide con la ruta
