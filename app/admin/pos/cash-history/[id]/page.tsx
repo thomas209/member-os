@@ -58,6 +58,7 @@ export default async function CashHistoryDetailPage({ params }: { params: Promis
   const difference = session.closingDifference !== null ? Number(session.closingDifference) : counted !== null ? counted - expectedCash : null;
 
   const resumen: DatosCierre | null = session.closedAt && counted !== null ? {
+    excelId: session.id,
     closedAt: session.closedAt,
     closedByName: session.closedByName,
     orderCount: validOrderCount,

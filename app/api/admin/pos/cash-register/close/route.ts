@@ -95,6 +95,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       session: { id: session.id },
+      ...(token.role !== "VENDEDOR" ? { excelId: session.id } : {}),
       openingAmount: Number(session.openingAmount),
       expectedCash,
       counted,

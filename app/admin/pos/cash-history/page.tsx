@@ -3,8 +3,15 @@ import { prisma } from "@/lib/prisma";
 import { breakdown } from "@/lib/payment-split";
 import { netoMovimientos } from "@/lib/cashMovements";
 import { diaAR } from "@/lib/diaAR";
+import { semana } from "@/lib/semana";
 
-export default async function CashHistoryPage() {
+const EXCEL = "/api/admin/reportes/caja";
+const boton: React.CSSProperties = { display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: "44px", padding: "0 16px", fontSize: "13px", fontWeight: 600, border: "1px solid #0A0A0A", backgroundColor: "white", color: "#0A0A0A", textDecoration: "none", cursor: "pointer" };
+const fecha: React.CSSProperties = { display: "block", width: "100%", minWidth: 0, height: "44px", padding: "0 10px", marginTop: "4px", fontSize: "16px", border: "1px solid #E8E8E8", backgroundColor: "white", color: "#0A0A0A", boxSizing: "border-box" };
+
+export default async function CashHistoryPage({ searchParams }: { searchParams: Promise<{ sin?: string }> }) {
+  const { sin } = await searchParams;
+  const esta = semana(0), pasada = semana(1);
   const sessions = await prisma.cashRegisterSession.findMany({
     orderBy: { openedAt: "desc" },
     take: 60,
@@ -54,12 +61,31 @@ export default async function CashHistoryPage() {
         @media (max-width: 1024px) {
           .cierres { padding: 20px 16px; }
           .cierres-tabla { display: none; }
+          .excel-semanas, .excel-rango { display: grid !important; grid-template-columns: 1fr 1fr; width: 100%; }
+          .excel-rango button { grid-column: 1 / -1; }
           .cierres-cards { display: flex; flex-direction: column; gap: 10px; }
         }
       `}</style>
       <div style={{ marginBottom: "24px" }}>
         <h1 style={{ fontSize: "24px", fontWeight: "700", letterSpacing: "-0.02em", marginBottom: "4px" }}>Cierres de caja</h1>
         <p style={{ fontSize: "13px", color: "#737373" }}>{rows.length} sesiones registradas</p>
+      </div>
+
+      {/* Excel de varios cierres juntos: una semana o las fechas que elija */}
+      <div style={{ backgroundColor: "white", border: "1px solid #E8E8E8", padding: "16px", marginBottom: "16px" }}>
+        <p style={{ fontSize: "14px", fontWeight: 700, marginBottom: "12px" }}>Descargar Excel</p>
+        {sin && <p role="alert" style={{ fontSize: "13px", color: "#DC2626", marginBottom: "12px" }}>No hay cierres de caja en esas fechas.</p>}
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: "12px" }}>
+          <div className="excel-semanas" style={{ display: "flex", gap: "8px", flex: "0 1 auto" }}>
+            <a href={EXCEL + "?desde=" + esta.desde + "&hasta=" + esta.hasta} style={boton}>Esta semana</a>
+            <a href={EXCEL + "?desde=" + pasada.desde + "&hasta=" + pasada.hasta} style={boton}>Semana pasada</a>
+          </div>
+          <form className="excel-rango" action={EXCEL} style={{ display: "flex", alignItems: "flex-end", gap: "8px" }}>
+            <label style={{ fontSize: "12px", color: "#737373", minWidth: 0 }}>Desde<input type="date" name="desde" required defaultValue={esta.desde} style={fecha} /></label>
+            <label style={{ fontSize: "12px", color: "#737373", minWidth: 0 }}>Hasta<input type="date" name="hasta" required defaultValue={esta.hasta} style={fecha} /></label>
+            <button type="submit" style={{ ...boton, backgroundColor: "#0A0A0A", color: "white" }}>Descargar</button>
+          </form>
+        </div>
       </div>
 
       {/* Celu: una tarjeta por cierre */}

@@ -12,6 +12,7 @@ export const TIPOS: { k: Tipo; label: string }[] = [
 ];
 
 export type DatosCierre = {
+  excelId?: string; // id de la caja, si el usuario puede descargar el Excel (las vendedoras no)
   closedAt: string | Date;
   closedByName?: string | null;
   orderCount: number;
@@ -210,6 +211,12 @@ export default function ResumenCierre({ r, onDone }: { r: DatosCierre; onDone?: 
         Mandar por WhatsApp (imagen)
       </button>
       {compartirMsg && <p className="no-print" style={{ fontSize: "12px", color: "#525252", marginBottom: "8px" }}>{compartirMsg}</p>}
+      {r.excelId && (
+        <a className="no-print" href={"/api/admin/reportes/caja?id=" + r.excelId}
+          style={{ display: "block", textAlign: "center", padding: "14px", fontSize: "14px", fontWeight: 600, backgroundColor: "white", color: "#0A0A0A", border: "1px solid #0A0A0A", borderRadius: "8px", textDecoration: "none", marginBottom: "8px" }}>
+          Descargar Excel
+        </a>
+      )}
       <div className="no-print" style={{ display: "flex", gap: "8px" }}>
         <button onClick={() => window.print()} style={{ flex: 1, padding: "14px", fontSize: "14px", fontWeight: 600, backgroundColor: "white", border: "1px solid #E8E8E8", borderRadius: "8px", cursor: "pointer" }}>🖨 Imprimir</button>
         {onDone && <button onClick={onDone} style={{ flex: 2, padding: "14px", fontSize: "14px", fontWeight: 700, backgroundColor: "#0A0A0A", color: "white", border: "none", borderRadius: "8px", cursor: "pointer" }}>Listo</button>}
