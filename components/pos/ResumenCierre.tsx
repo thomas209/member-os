@@ -35,6 +35,8 @@ export type DatosCierre = {
 };
 
 export const $ = (n: number) => (n < 0 ? "-$" : "$") + Math.abs(Math.round(n)).toLocaleString("es-AR");
+// Todo lo vendido, sumando todos los medios (los dolares, a su valor en pesos).
+export const totalVendido = (t: DatosCierre["totals"]) => t.EFECTIVO + t.TARJETA + t.TRANSFERENCIA + (t.DOLARES || 0);
 export const hora = (d: string | Date) => new Date(d).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
 
 export const box: React.CSSProperties = { border: "1px solid #E8E8E8", borderRadius: "10px", padding: "14px", marginBottom: "14px" };
@@ -64,7 +66,7 @@ function imagenCierre(r: DatosCierre): Promise<Blob | null> {
   ls.push({ t: "Transferencia", v: $(r.totals.TRANSFERENCIA), tipo: "fila" });
   if (r.transferenciasPendientes?.length) ls.push({ t: "⚠ Sin verificar: " + r.transferenciasPendientes.map((x) => "#" + x.orderNumber + " " + $(x.monto)).join(", "), tipo: "mal" });
   if (r.usd) ls.push({ t: "Dólares (" + usdTxt(r.usd) + ")", v: $(r.totals.DOLARES || 0), tipo: "fila" });
-  ls.push({ t: "Total vendido", v: $(r.totals.EFECTIVO + r.totals.TARJETA + r.totals.TRANSFERENCIA + (r.totals.DOLARES || 0)), tipo: "fuerte" });
+  ls.push({ t: "Total vendido", v: $(totalVendido(r.totals)), tipo: "fuerte" });
   ls.push({ t: "", tipo: "esp" });
   ls.push({ t: "EFECTIVO", tipo: "seccion" });
   if ((r.openingAmount || 0) > 0) ls.push({ t: "Monto inicial", v: $(r.openingAmount!), tipo: "fila" });
@@ -171,6 +173,7 @@ export default function ResumenCierre({ r, onDone }: { r: DatosCierre; onDone?: 
             ⚠ Sin verificar: {r.transferenciasPendientes!.map((t) => "#" + t.orderNumber + " " + $(t.monto)).join(", ")}
           </p>
         )}
+        <div style={{ ...fila, fontSize: "16px", paddingTop: "8px", borderTop: "1px solid #E8E8E8", marginTop: "8px", marginBottom: 0 }}><b>Total vendido</b><b>{$(totalVendido(r.totals))}</b></div>
       </div>
 
       <div style={box}>

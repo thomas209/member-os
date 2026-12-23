@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 
 import { BILLETES } from "@/lib/billetes";
 import { usdTxt } from "@/lib/payment-split";
-import ResumenCierre, { TIPOS, $, hora, box, titulo, fila, input, type Tipo } from "@/components/pos/ResumenCierre";
+import ResumenCierre, { TIPOS, totalVendido, $, hora, box, titulo, fila, input, type Tipo } from "@/components/pos/ResumenCierre";
 
 type Datos = {
   totals: { EFECTIVO: number; TARJETA: number; TRANSFERENCIA: number; DOLARES?: number };
@@ -101,14 +101,17 @@ export default function CierreCaja({ sessionId, onCancel, onDone }: { sessionId:
             <div style={fila}><span>Tarjeta</span><b>{$(d.totals.TARJETA)}</b></div>
             <div style={fila}><span>Transferencia</span><b>{$(d.totals.TRANSFERENCIA)}</b></div>
             {!!d.usd && <div style={fila}><span>Dólares ({usdTxt(d.usd)})</span><b>{$(d.totals.DOLARES || 0)}</b></div>}
+            <div style={{ ...fila, fontSize: "16px", fontWeight: 700, padding: "8px 0", borderTop: "1px solid #E8E8E8", borderBottom: "1px solid #E8E8E8", margin: "8px 0" }}>
+              <span>Total vendido</span><span>{$(totalVendido(d.totals))}</span>
+            </div>
             {d.movementsNet && d.movementsNet.retiros + d.movementsNet.gastos > 0 && (
               <div style={{ ...fila, color: "#DC2626" }}><span>Retiros y gastos</span><span>-{$(d.movementsNet.retiros + d.movementsNet.gastos)}</span></div>
             )}
             {d.movementsNet && d.movementsNet.ingresos > 0 && (
               <div style={fila}><span>Ingresos de efectivo</span><span>+{$(d.movementsNet.ingresos)}</span></div>
             )}
-            <div style={{ ...fila, fontWeight: 700, paddingTop: "6px", borderTop: "1px solid #E8E8E8", marginTop: "6px" }}>
-              <span>Efectivo esperado</span><span>{$(d.expectedCash)}</span>
+            <div style={{ ...fila, fontWeight: 700 }}>
+              <span>Efectivo esperado en la caja</span><span>{$(d.expectedCash)}</span>
             </div>
           </div>
 
