@@ -3,7 +3,7 @@
 // retiros/gastos y efectivo esperado.
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { breakdown, readCardType, readSplit, CARD_TYPES, type CardType } from "@/lib/payment-split";
+import { breakdown, readCardType, readDolares, readSplit, CARD_TYPES, type CardType } from "@/lib/payment-split";
 import { netoMovimientos } from "@/lib/cashMovements";
 
 export type TarjetaPorTipo = Record<CardType | "SIN_TIPO", number>;
@@ -16,7 +16,8 @@ export async function calcularCaja(sessionId: string, openingAmount: number, db:
     orderBy: { createdAt: "asc" },
   });
 
-  const totals = { EFECTIVO: 0, TARJETA: 0, TRANSFERENCIA: 0 };
+  const totals = { EFECTIVO: 0, TARJETA: 0, TRANSFERENCIA: 0, DOLARES: 0 };
+  let usd = 0; // billetes de dolar que tiene que haber, aparte de los pesos
   const tarjetaPorTipo: TarjetaPorTipo = { DEBITO: 0, CREDITO_1: 0, CREDITO_3: 0, SIN_TIPO: 0 };
   const transferencias: { id: string; orderNumber: number; hora: Date; monto: number; cliente: string }[] = [];
 
@@ -26,6 +27,8 @@ export async function calcularCaja(sessionId: string, openingAmount: number, db:
     totals.EFECTIVO += b.EFECTIVO;
     totals.TARJETA += b.TARJETA;
     totals.TRANSFERENCIA += b.TRANSFERENCIA;
+    totals.DOLARES += b.DOLARES;
+    if (b.DOLARES > 0) usd += readDolares(o.paymentSplit).usd;
     if (b.TARJETA > 0) tarjetaPorTipo[readCardType(o.paymentSplit) ?? "SIN_TIPO"] += b.TARJETA;
     if (b.TRANSFERENCIA > 0) {
       transferencias.push({
@@ -39,7 +42,7 @@ export async function calcularCaja(sessionId: string, openingAmount: number, db:
   const mov = netoMovimientos(movements);
   const expectedCash = openingAmount + totals.EFECTIVO + mov.neto;
 
-  return { orders, orderCount: orders.length, totals, tarjetaPorTipo, transferencias, movements, mov, expectedCash };
+  return { orders, orderCount: orders.length, totals, usd, tarjetaPorTipo, transferencias, movements, mov, expectedCash };
 }
 
 // Fondo que se dejo en la ultima caja cerrada (para precargar la apertura de la siguiente).

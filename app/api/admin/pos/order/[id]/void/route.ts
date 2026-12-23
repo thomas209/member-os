@@ -103,7 +103,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             closingAmountCounted: contado,
             expectedCash: caja.expectedCash !== null ? Number(caja.expectedCash) - efectivo : null,
             closingTotals: {
-              ...viejo, ...c.totals, orderCount: c.orderCount, tarjetaPorTipo: c.tarjetaPorTipo,
+              ...viejo, ...c.totals, usd: c.usd, orderCount: c.orderCount, tarjetaPorTipo: c.tarjetaPorTipo,
               transferenciasPendientes: (Array.isArray(viejo.transferenciasPendientes) ? viejo.transferenciasPendientes : []).filter((t: any) => t.orderNumber !== order.orderNumber),
               ...(fondo !== null && contado !== null ? { fondo, aRetirar: Math.round((contado - fondo) * 100) / 100 } : {}),
               anulaciones: [

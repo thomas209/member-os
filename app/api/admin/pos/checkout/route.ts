@@ -49,6 +49,8 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ orderId: previa.id, orderNumber: previa.orderNumber, total: Number(previa.total), duplicate: true });
       }
     }
+    // Nota interna de la venta (no sale en el comprobante del cliente)
+    const notes = String(body.notes || "").trim().slice(0, 500) || null;
     const manualDiscountInput = Math.max(0, Number(body.manualDiscount) || 0);
 
     // Datos del cliente son opcionales en el POS (se guardan igual que en el checkout online)
@@ -68,13 +70,21 @@ export async function POST(request: NextRequest) {
     // Pago dividido: tiene que haber al menos dos medios con monto. Que la
     // suma de exacto el total se revisa abajo, cuando ya se calculo el total.
     const splitInput: PaymentSplit = paymentMethod === "MIXTO" ? readSplit(body.paymentSplit) : {};
+    // Dolares billete: el valor en pesos se calcula aca con la cotizacion del cobro
+    delete splitInput.DOLARES;
+    const usd = paymentMethod === "MIXTO" ? Math.round((Number(body.usd) || 0) * 100) / 100 : 0;
+    const cotizacion = Number(body.cotizacion) || 0;
+    if (usd > 0) {
+      if (!(cotizacion > 0)) return NextResponse.json({ error: "Poné a cuánto tomás el dólar" }, { status: 400 });
+      splitInput.DOLARES = Math.round(usd * cotizacion);
+    }
     // Con tarjeta (sola o en un pago dividido) hay que decir si fue debito o credito
     const usaTarjeta = paymentMethod === "TARJETA" || (paymentMethod === "MIXTO" && (splitInput.TARJETA || 0) > 0);
     const cardType = (CARD_TYPES as readonly string[]).includes(body.cardType) ? (body.cardType as CardType) : null;
     if (usaTarjeta && !cardType) {
       return NextResponse.json({ error: "Elegí si la tarjeta fue débito, crédito 1 pago o crédito 3 cuotas" }, { status: 400 });
     }
-    if (paymentMethod === "MIXTO" && Object.keys(splitInput).length < 2) {
+    if (paymentMethod === "MIXTO" && !(usd > 0) && Object.keys(splitInput).length < 2) {
       return NextResponse.json({ error: "Para dividir el pago carga el monto de al menos dos medios" }, { status: 400 });
     }
 
@@ -180,9 +190,15 @@ export async function POST(request: NextRequest) {
       // Pago dividido: la suma tiene que dar el total (se tolera $1 por
       // redondeo y esa diferencia se ajusta en el medio de mayor monto).
       let paymentSplit: PaymentSplit | undefined;
+      let vuelto = 0;
       if (paymentMethod === "MIXTO") {
         const sum = POS_METHODS.reduce((acc, m) => acc + (splitInput[m] || 0), 0);
-        if (Math.abs(sum - total) > 1) {
+        // Dolares de mas: se da vuelto en pesos. Solo si no hay tarjeta ni transferencia
+        // (ahi pasarse es un error de carga) y si el vuelto es menor a lo que valen los dolares.
+        if (usd > 0 && sum - total > 1 && !splitInput.TARJETA && !splitInput.TRANSFERENCIA && sum - total < splitInput.DOLARES!) {
+          vuelto = Math.round((sum - total) * 100) / 100;
+        }
+        if (Math.abs(sum - vuelto - total) > 1) {
           throw new CheckoutError(
             "Los montos del pago dividido suman $" + Math.round(sum).toLocaleString("es-AR") +
             " y el total es $" + Math.round(total).toLocaleString("es-AR") + ". Revisalos."
@@ -190,7 +206,7 @@ export async function POST(request: NextRequest) {
         }
         paymentSplit = { ...splitInput };
         const biggest = POS_METHODS.filter((m) => paymentSplit![m]).sort((a, b) => paymentSplit![b]! - paymentSplit![a]!)[0];
-        paymentSplit[biggest] = Math.round((paymentSplit[biggest]! + (total - sum)) * 100) / 100;
+        paymentSplit[biggest] = Math.round((paymentSplit[biggest]! + (total - (sum - vuelto))) * 100) / 100;
       }
 
       const createdOrder = await tx.order.create({
@@ -203,7 +219,11 @@ export async function POST(request: NextRequest) {
           channel: "POS",
           paymentMethod,
           // Montos del pago dividido + tipo de tarjeta (clave "tarjeta")
-          paymentSplit: usaTarjeta ? { ...(paymentSplit || {}), tarjeta: cardType } : paymentSplit,
+          // y dolares ("usd", "cotizacion", "vuelto")
+          paymentSplit: usaTarjeta || usd > 0
+            ? { ...(paymentSplit || {}), ...(usaTarjeta ? { tarjeta: cardType } : {}), ...(usd > 0 ? { usd, cotizacion, ...(vuelto ? { vuelto } : {}) } : {}) }
+            : paymentSplit,
+          notes,
           paymentId: idemKey ?? undefined,
           sellerName: token.name ? String(token.name) : null,
           cashRegisterSessionId: cashSession.id,

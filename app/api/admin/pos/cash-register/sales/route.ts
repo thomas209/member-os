@@ -38,6 +38,7 @@ export async function GET(request: Request) {
         itemCount: o.items.reduce((sum, i) => sum + i.quantity, 0),
         status: o.status,
         sellerName: o.sellerName,
+        notes: o.notes,
         customer: nombreCliente(o),
         items: ventaItems(o.items),
       })),

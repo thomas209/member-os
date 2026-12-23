@@ -29,6 +29,7 @@ export async function GET() {
         openedByName: session.openedBy.firstName + " " + session.openedBy.lastName,
       },
       totals,
+      usd: c.usd,
       orderCount,
       expectedCash,
       movements: movements.map((m) => ({ id: m.id, type: m.type, amount: Number(m.amount), note: m.note, createdByName: m.createdByName, createdAt: m.createdAt })),

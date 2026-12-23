@@ -31,7 +31,7 @@ export async function buildDailySummary(inicio: Date, fin: Date) {
   // Pedidos web pagados hoy aunque se hayan creado antes cuentan por la fecha de creacion:
   // es simple y coincide con la lista de Pedidos.
 
-  const local = { total: 0, ventas: 0, EFECTIVO: 0, TARJETA: 0, TRANSFERENCIA: 0 };
+  const local = { total: 0, ventas: 0, EFECTIVO: 0, TARJETA: 0, TRANSFERENCIA: 0, DOLARES: 0 };
   const web = { total: 0, ventas: 0, MERCADOPAGO: 0, TRANSFERENCIA: 0 };
   const porVendedora: Record<string, { ventas: number; total: number }> = {};
   const productos: Record<string, { nombre: string; unidades: number }> = {};
@@ -42,7 +42,7 @@ export async function buildDailySummary(inicio: Date, fin: Date) {
     if (o.channel === "POS") {
       local.total += total; local.ventas++;
       const b = breakdown(o.paymentMethod, o.paymentSplit, total);
-      local.EFECTIVO += b.EFECTIVO; local.TARJETA += b.TARJETA; local.TRANSFERENCIA += b.TRANSFERENCIA;
+      local.EFECTIVO += b.EFECTIVO; local.TARJETA += b.TARJETA; local.TRANSFERENCIA += b.TRANSFERENCIA; local.DOLARES += b.DOLARES;
       const v = o.sellerName || "Sin nombre";
       porVendedora[v] = porVendedora[v] || { ventas: 0, total: 0 };
       porVendedora[v].ventas++; porVendedora[v].total += total;

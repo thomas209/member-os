@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
-import { breakdown, paymentLabel } from "@/lib/payment-split";
+import { breakdown, paymentLabel, readDolares, usdTxt } from "@/lib/payment-split";
 import { netoMovimientos, CASH_MOVEMENT_LABELS } from "@/lib/cashMovements";
 import VentaFila, { VENTA_ITEMS_SELECT, ventaItems, nombreCliente } from "@/components/pos/VentaFila";
 import ResumenCierre, { type DatosCierre } from "@/components/pos/ResumenCierre";
@@ -11,6 +11,7 @@ const PAYMENT_LABELS: Record<string, string> = {
   EFECTIVO: "Efectivo",
   TARJETA: "Tarjeta",
   TRANSFERENCIA: "Transferencia",
+  DOLARES: "Dólares",
 };
 
 export default async function CashHistoryDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -31,7 +32,8 @@ export default async function CashHistoryDetailPage({ params }: { params: Promis
   if (!session) notFound();
 
   const openingAmount = Number(session.openingAmount);
-  const totals: Record<string, number> = { EFECTIVO: 0, TARJETA: 0, TRANSFERENCIA: 0 };
+  const totals: Record<string, number> = { EFECTIVO: 0, TARJETA: 0, TRANSFERENCIA: 0, DOLARES: 0 };
+  let usd = 0;
   let totalSales = 0;
   let validOrderCount = 0;
   for (const o of session.orders) {
@@ -41,16 +43,20 @@ export default async function CashHistoryDetailPage({ params }: { params: Promis
     totals.EFECTIVO += b.EFECTIVO;
     totals.TARJETA += b.TARJETA;
     totals.TRANSFERENCIA += b.TRANSFERENCIA;
+    totals.DOLARES += b.DOLARES;
+    if (b.DOLARES > 0) usd += readDolares(o.paymentSplit).usd;
     totalSales += amount;
     validOrderCount += 1;
   }
   // Cajas cerradas con la foto del cierre guardada: se muestra lo que se cerro
   // (las viejas, sin foto, se recalculan como antes).
-  const foto = (session.closingTotals ?? null) as (Partial<Omit<DatosCierre, "totals">> & { EFECTIVO?: number; TARJETA?: number; TRANSFERENCIA?: number }) | null;
+  const foto = (session.closingTotals ?? null) as (Partial<Omit<DatosCierre, "totals">> & { EFECTIVO?: number; TARJETA?: number; TRANSFERENCIA?: number; DOLARES?: number }) | null;
   if (foto) {
     totals.EFECTIVO = Number(foto.EFECTIVO) || 0;
     totals.TARJETA = Number(foto.TARJETA) || 0;
     totals.TRANSFERENCIA = Number(foto.TRANSFERENCIA) || 0;
+    totals.DOLARES = Number(foto.DOLARES) || 0;
+    usd = Number(foto.usd) || 0;
   }
   const mov = netoMovimientos(session.cashMovements);
   const expectedCash = session.expectedCash !== null ? Number(session.expectedCash) : openingAmount + totals.EFECTIVO + mov.neto;
@@ -62,7 +68,8 @@ export default async function CashHistoryDetailPage({ params }: { params: Promis
     closedAt: session.closedAt,
     closedByName: session.closedByName,
     orderCount: validOrderCount,
-    totals: { EFECTIVO: totals.EFECTIVO, TARJETA: totals.TARJETA, TRANSFERENCIA: totals.TRANSFERENCIA },
+    totals: { EFECTIVO: totals.EFECTIVO, TARJETA: totals.TARJETA, TRANSFERENCIA: totals.TRANSFERENCIA, DOLARES: totals.DOLARES },
+    usd,
     tarjetaPorTipo: foto?.tarjetaPorTipo,
     posnet: foto?.posnet,
     transferenciasPendientes: foto?.transferenciasPendientes,
@@ -113,9 +120,9 @@ export default async function CashHistoryDetailPage({ params }: { params: Promis
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "16px", marginBottom: "32px" }}>
           <div style={{ backgroundColor: "white", border: "1px solid #E8E8E8", padding: "20px" }}>
             <h2 style={{ fontSize: "12px", fontWeight: "600", letterSpacing: "0.1em", textTransform: "uppercase", color: "#737373", marginBottom: "16px" }}>Ventas por metodo</h2>
-            {(["EFECTIVO", "TARJETA", "TRANSFERENCIA"] as const).map((m) => (
+            {["EFECTIVO", "TARJETA", "TRANSFERENCIA", ...(usd ? ["DOLARES"] : [])].map((m) => (
               <div key={m} style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", marginBottom: "6px" }}>
-                <span>{PAYMENT_LABELS[m]}</span>
+                <span>{PAYMENT_LABELS[m]}{m === "DOLARES" ? " (" + usdTxt(usd) + ")" : ""}</span>
                 <span style={{ fontWeight: "600" }}>${totals[m].toLocaleString("es-AR")}</span>
               </div>
             ))}
@@ -206,6 +213,7 @@ export default async function CashHistoryDetailPage({ params }: { params: Promis
             total={Number(o.total)}
             voided={o.status === "CANCELLED"}
             linkLabel="Comprobante"
+            nota={o.notes}
             padding="14px 16px"
           />
         ))}

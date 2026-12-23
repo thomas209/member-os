@@ -3,7 +3,7 @@
 // Caja > Resumen del mes y la descarga para Excel.
 // Las ventas cuentan por fecha de creacion, igual que el resumen diario.
 import { prisma } from "@/lib/prisma";
-import { breakdown } from "@/lib/payment-split";
+import { breakdown, readDolares } from "@/lib/payment-split";
 import { COUNTED_ORDER_STATUSES } from "@/lib/customerCrm";
 import { netoMovimientos } from "@/lib/cashMovements";
 import { diaAR } from "@/lib/diaAR";
@@ -50,7 +50,7 @@ export function medios(o: { channel: string; paymentMethod: string | null; payme
   const total = Number(o.total);
   if (o.channel === "POS") return { ...breakdown(o.paymentMethod, o.paymentSplit, total), MERCADOPAGO: 0 };
   const transf = o.paymentMethod === "TRANSFERENCIA";
-  return { EFECTIVO: 0, TARJETA: 0, TRANSFERENCIA: transf ? total : 0, MERCADOPAGO: transf ? 0 : total };
+  return { EFECTIVO: 0, TARJETA: 0, DOLARES: 0, TRANSFERENCIA: transf ? total : 0, MERCADOPAGO: transf ? 0 : total };
 }
 
 export async function resumenMes(r: RangoMes) {
@@ -64,12 +64,14 @@ export async function resumenMes(r: RangoMes) {
     prisma.cashRegisterSession.findMany({ where: { status: "CLOSED", closedAt: { gte: r.inicio, lt: r.fin } }, select: { closingDifference: true } }),
   ]);
 
-  const porMedio = { EFECTIVO: 0, TARJETA: 0, TRANSFERENCIA: 0, MERCADOPAGO: 0 };
+  const porMedio = { EFECTIVO: 0, TARJETA: 0, TRANSFERENCIA: 0, DOLARES: 0, MERCADOPAGO: 0 };
+  let usd = 0;
   const local = { total: 0, ventas: 0 }, web = { total: 0, ventas: 0 };
   const dias = new Map<string, { dia: string; fecha: Date; local: number; web: number; ventas: number }>();
   for (const o of ventas) {
     const total = Number(o.total), m = medios(o);
     for (const k of Object.keys(porMedio) as (keyof typeof porMedio)[]) porMedio[k] += m[k];
+    if (m.DOLARES > 0) usd += readDolares(o.paymentSplit).usd;
     const canal = o.channel === "POS" ? local : web;
     canal.total += total; canal.ventas++;
     const dia = diaAR(o.createdAt);
@@ -82,7 +84,7 @@ export async function resumenMes(r: RangoMes) {
   const anterior = Number(previo._sum.total || 0);
   const difs = cierres.map((c) => Number(c.closingDifference || 0)).filter((d) => Math.abs(d) >= 1);
   return {
-    total, ventas: ventas.length, local, web, porMedio,
+    total, ventas: ventas.length, local, web, porMedio, usd,
     promedio: ventas.length ? total / ventas.length : 0,
     anterior, variacion: anterior > 0 ? Math.round(((total - anterior) / anterior) * 100) : null,
     mov: netoMovimientos(movimientos),

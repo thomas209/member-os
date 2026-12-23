@@ -18,6 +18,7 @@ const PAYMENT_LABELS: Record<string, string> = {
   EFECTIVO: "Efectivo",
   TARJETA: "Tarjeta",
   TRANSFERENCIA: "Transferencia",
+  MIXTO: "Pago dividido",
 };
 
 const MAX_ITEMS = 2;

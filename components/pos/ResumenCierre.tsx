@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { usdTxt } from "@/lib/payment-split";
 
 // Resumen de un cierre de caja, para ver, imprimir o mandar por WhatsApp.
 // Lo usan la pantalla de cierre (recien cerrada) y el detalle de cada cierre viejo.
@@ -16,7 +17,8 @@ export type DatosCierre = {
   closedAt: string | Date;
   closedByName?: string | null;
   orderCount: number;
-  totals: { EFECTIVO: number; TARJETA: number; TRANSFERENCIA: number };
+  totals: { EFECTIVO: number; TARJETA: number; TRANSFERENCIA: number; DOLARES?: number };
+  usd?: number; // billetes de dolar cobrados (DOLARES es su valor en pesos)
   tarjetaPorTipo?: Partial<Record<Tipo | "SIN_TIPO", number>>;
   posnet?: Partial<Record<Tipo, number>>;
   transferenciasPendientes?: { orderNumber: number; monto: number }[];
@@ -61,7 +63,8 @@ function imagenCierre(r: DatosCierre): Promise<Blob | null> {
   }
   ls.push({ t: "Transferencia", v: $(r.totals.TRANSFERENCIA), tipo: "fila" });
   if (r.transferenciasPendientes?.length) ls.push({ t: "⚠ Sin verificar: " + r.transferenciasPendientes.map((x) => "#" + x.orderNumber + " " + $(x.monto)).join(", "), tipo: "mal" });
-  ls.push({ t: "Total vendido", v: $(r.totals.EFECTIVO + r.totals.TARJETA + r.totals.TRANSFERENCIA), tipo: "fuerte" });
+  if (r.usd) ls.push({ t: "Dólares (" + usdTxt(r.usd) + ")", v: $(r.totals.DOLARES || 0), tipo: "fila" });
+  ls.push({ t: "Total vendido", v: $(r.totals.EFECTIVO + r.totals.TARJETA + r.totals.TRANSFERENCIA + (r.totals.DOLARES || 0)), tipo: "fuerte" });
   ls.push({ t: "", tipo: "esp" });
   ls.push({ t: "EFECTIVO", tipo: "seccion" });
   if ((r.openingAmount || 0) > 0) ls.push({ t: "Monto inicial", v: $(r.openingAmount!), tipo: "fila" });
@@ -76,6 +79,7 @@ function imagenCierre(r: DatosCierre): Promise<Blob | null> {
     ls.push({ t: "Fondo para mañana", v: $(r.fondo), tipo: "fila" });
     ls.push({ t: "A retirar", v: $(r.aRetirar ?? 0), tipo: "fuerte" });
   }
+  if (r.usd) ls.push({ t: "Además, en dólares billete", v: usdTxt(r.usd), tipo: "fuerte" });
   for (const x of r.anulaciones || []) ls.push({ t: "Anulada después del cierre: #" + x.orderNumber + " " + $(x.monto), tipo: "nota" });
 
   const W = 1080, P = 64, ALTO: Record<string, number> = { titulo: 70, sub: 44, seccion: 56, fila: 52, fuerte: 60, nota: 46, ok: 60, mal: 52, esp: 20 };
@@ -161,6 +165,7 @@ export default function ResumenCierre({ r, onDone }: { r: DatosCierre; onDone?: 
           </div>
         ) : null)}
         <div style={fila}><span>Transferencia</span><b>{$(r.totals.TRANSFERENCIA)}</b></div>
+        {!!r.usd && <div style={fila}><span>Dólares ({usdTxt(r.usd)})</span><b>{$(r.totals.DOLARES || 0)}</b></div>}
         {(r.transferenciasPendientes?.length || 0) > 0 && (
           <p style={{ fontSize: "12px", color: "#B91C1C", margin: "4px 0 0 12px" }}>
             ⚠ Sin verificar: {r.transferenciasPendientes!.map((t) => "#" + t.orderNumber + " " + $(t.monto)).join(", ")}
@@ -187,6 +192,7 @@ export default function ResumenCierre({ r, onDone }: { r: DatosCierre; onDone?: 
             <div style={fila}><span>A retirar</span><b>{$(r.aRetirar ?? 0)}</b></div>
           </>
         )}
+        {!!r.usd && <div style={{ ...fila, marginTop: "8px" }}><span>Además, en dólares billete</span><b>{usdTxt(r.usd)}</b></div>}
       </div>
 
       {r.billetes && Object.keys(r.billetes).length > 0 && (

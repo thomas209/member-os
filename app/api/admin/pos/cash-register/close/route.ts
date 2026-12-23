@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
         expectedCash,
         closingDifference: difference,
         closingTotals: {
-          ...totals, orderCount: c.orderCount, retiros: mov.retiros, gastos: mov.gastos, ingresos: mov.ingresos,
+          ...totals, usd: c.usd, orderCount: c.orderCount, retiros: mov.retiros, gastos: mov.gastos, ingresos: mov.ingresos,
           tarjetaPorTipo: c.tarjetaPorTipo,
           ...(Object.keys(posnet).length ? { posnet } : {}),
           transferenciasPendientes,
@@ -101,6 +101,7 @@ export async function POST(request: NextRequest) {
       counted,
       difference,
       totals,
+      usd: c.usd,
       tarjetaPorTipo: c.tarjetaPorTipo,
       posnet,
       transferenciasPendientes,

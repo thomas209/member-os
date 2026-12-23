@@ -7,10 +7,12 @@ import { useEffect, useState } from "react";
 // 5) fondo para mañana (el resto se retira)  -> resumen para imprimir.
 
 import { BILLETES } from "@/lib/billetes";
+import { usdTxt } from "@/lib/payment-split";
 import ResumenCierre, { TIPOS, $, hora, box, titulo, fila, input, type Tipo } from "@/components/pos/ResumenCierre";
 
 type Datos = {
-  totals: { EFECTIVO: number; TARJETA: number; TRANSFERENCIA: number };
+  totals: { EFECTIVO: number; TARJETA: number; TRANSFERENCIA: number; DOLARES?: number };
+  usd?: number;
   orderCount: number;
   expectedCash: number;
   movementsNet?: { retiros: number; gastos: number; ingresos: number };
@@ -98,6 +100,7 @@ export default function CierreCaja({ sessionId, onCancel, onDone }: { sessionId:
             <div style={fila}><span>Efectivo</span><b>{$(d.totals.EFECTIVO)}</b></div>
             <div style={fila}><span>Tarjeta</span><b>{$(d.totals.TARJETA)}</b></div>
             <div style={fila}><span>Transferencia</span><b>{$(d.totals.TRANSFERENCIA)}</b></div>
+            {!!d.usd && <div style={fila}><span>Dólares ({usdTxt(d.usd)})</span><b>{$(d.totals.DOLARES || 0)}</b></div>}
             {d.movementsNet && d.movementsNet.retiros + d.movementsNet.gastos > 0 && (
               <div style={{ ...fila, color: "#DC2626" }}><span>Retiros y gastos</span><span>-{$(d.movementsNet.retiros + d.movementsNet.gastos)}</span></div>
             )}
@@ -112,6 +115,7 @@ export default function CierreCaja({ sessionId, onCancel, onDone }: { sessionId:
           {/* 2. Efectivo contado */}
           <div style={box}>
             <p style={titulo}>2 · Efectivo contado en la caja</p>
+            {!!d.usd && <p style={{ fontSize: "13px", marginBottom: "8px" }}>Contá solo los pesos. Aparte tiene que haber <b>{usdTxt(d.usd)}</b> en billetes.</p>}
             <input type="number" inputMode="decimal" value={contado} readOnly={contarBilletes} aria-label="Efectivo contado" onChange={(e) => setContado(e.target.value)} placeholder="$" style={{ ...input, fontSize: "18px", fontWeight: 700, backgroundColor: contarBilletes ? "#F8F8F8" : "white" }} />
             <button type="button" onClick={() => { setContarBilletes(!contarBilletes); setBilletes({}); setContado(""); }}
               style={{ background: "none", border: "none", padding: "8px 0 0", fontSize: "13px", fontWeight: 600, textDecoration: "underline", cursor: "pointer", color: "#0A0A0A" }}>

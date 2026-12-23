@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import PrintButton from "@/components/pos/PrintButton";
 import ReceiptTicket from "@/components/pos/ReceiptTicket";
 import VoidSaleButton from "./VoidSaleButton";
+import NotaVenta from "./NotaVenta";
 import ShareReceipt from "@/app/admin/orders/[id]/ShareReceipt";
 
 export default async function ReceiptPage({ params }: { params: Promise<{ id: string }> }) {
@@ -66,6 +67,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
       <ReceiptTicket order={ticketData} />
 
       <div className="no-print" style={{ maxWidth: "340px", margin: "16px auto 0", display: "flex", flexDirection: "column", gap: "10px" }}>
+        {order.channel === "POS" && <NotaVenta orderId={order.id} inicial={order.notes || ""} />}
         <ShareReceipt
           orderId={order.id}
           receiptUrl={publicReceiptUrl}

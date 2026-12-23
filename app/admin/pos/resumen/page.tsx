@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 import Link from "next/link";
 import { rangoMes, resumenMes } from "@/lib/resumenMes";
+import { usdTxt } from "@/lib/payment-split";
 
 const $ = (n: number) => (n < 0 ? "-$" : "$") + Math.abs(Math.round(n)).toLocaleString("es-AR");
 const card: React.CSSProperties = { backgroundColor: "white", border: "1px solid #E8E8E8", padding: "20px" };
@@ -55,6 +56,7 @@ export default async function ResumenMesPage({ searchParams }: { searchParams: P
           <div style={fila}><span>Efectivo</span><b>{$(x.porMedio.EFECTIVO)}</b></div>
           <div style={fila}><span>Tarjeta</span><b>{$(x.porMedio.TARJETA)}</b></div>
           <div style={fila}><span>Transferencia</span><b>{$(x.porMedio.TRANSFERENCIA)}</b></div>
+          {x.usd > 0 && <div style={fila}><span>Dólares ({usdTxt(x.usd)})</span><b>{$(x.porMedio.DOLARES)}</b></div>}
           <div style={fila}><span>Mercado Pago (web)</span><b>{$(x.porMedio.MERCADOPAGO)}</b></div>
         </div>
         <div style={card}>

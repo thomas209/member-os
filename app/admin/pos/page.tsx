@@ -4,7 +4,7 @@ import { diaAR, esDeOtroDia } from "@/lib/diaAR";
 import VentaFila, { type VentaItem } from "@/components/pos/VentaFila";
 import { buildWhatsappLink } from "@/lib/whatsapp";
 import CierreCaja from "@/components/pos/CierreCaja";
-import { CARD_TYPES, type CardType } from "@/lib/payment-split";
+import { CARD_TYPES, usdTxt, type CardType } from "@/lib/payment-split";
 
 const CARD_BUTTONS: Record<CardType, string> = { DEBITO: "Débito", CREDITO_1: "Crédito 1 pago", CREDITO_3: "Crédito 3 cuotas" };
 
@@ -224,6 +224,10 @@ export default function PosPage() {
   const [cardType, setCardType] = useState<CardType | null>(null);
   // Pago dividido: monto que se paga con cada medio (texto del input)
   const [splitInputs, setSplitInputs] = useState<Record<PaymentMethod, string>>({ EFECTIVO: "", TARJETA: "", TRANSFERENCIA: "" });
+  // Dolares billete: cuantos y a cuanto se toman. La cotizacion queda recordada en este dispositivo.
+  const [usdInput, setUsdInput] = useState("");
+  const [cotizacionInput, setCotizacionInput] = useState("");
+  const [notaInput, setNotaInput] = useState("");
   const [checkingOut, setCheckingOut] = useState(false);
   // Anti cobro doble: un codigo por venta. Se mantiene en los reintentos (si se corta
   // el wifi, reintentar no duplica) y se renueva recien cuando la venta sale bien.
@@ -270,7 +274,7 @@ export default function PosPage() {
   const cajaVieja = !!cashSession && esDeOtroDia(cashSession.openedAt);
   const [showSalesModal, setShowSalesModal] = useState(false);
   const [salesList, setSalesList] = useState<
-    { id: string; orderNumber: number; createdAt: string; paymentMethod: string | null; paymentLabel?: string; total: number; itemCount: number; status: string; sellerName?: string | null; customer?: string; items?: VentaItem[] }[] | null
+    { id: string; orderNumber: number; createdAt: string; paymentMethod: string | null; paymentLabel?: string; total: number; itemCount: number; status: string; sellerName?: string | null; notes?: string | null; customer?: string; items?: VentaItem[] }[] | null
   >(null);
   const [loadingSales, setLoadingSales] = useState(false);
 
@@ -289,10 +293,15 @@ export default function PosPage() {
     (acc, m) => ({ ...acc, [m]: Math.max(0, Number(splitInputs[m]) || 0) }),
     {} as Record<PaymentMethod, number>
   );
-  const splitSum = splitAmounts.EFECTIVO + splitAmounts.TARJETA + splitAmounts.TRANSFERENCIA;
+  const usd = Math.max(0, Number(usdInput) || 0);
+  const cotizacion = Math.max(0, Number(cotizacionInput) || 0);
+  const usdEnPesos = Math.round(usd * cotizacion);
+  const splitSum = splitAmounts.EFECTIVO + splitAmounts.TARJETA + splitAmounts.TRANSFERENCIA + usdEnPesos;
   const splitRemaining = totalToCharge - splitSum;
   const splitUsed = (Object.keys(splitAmounts) as PaymentMethod[]).filter((m) => splitAmounts[m] > 0).length;
-  const splitReady = Math.abs(splitRemaining) <= 1 && splitUsed >= 2;
+  // Dio dolares de mas: se le da vuelto en pesos (con tarjeta o transferencia, pasarse es un error de carga)
+  const vueltoPesos = usdEnPesos > 0 && splitRemaining < -1 && !splitAmounts.TARJETA && !splitAmounts.TRANSFERENCIA && -splitRemaining < usdEnPesos ? -splitRemaining : 0;
+  const splitReady = usd > 0 ? cotizacion > 0 && (Math.abs(splitRemaining) <= 1 || vueltoPesos > 0) : Math.abs(splitRemaining) <= 1 && splitUsed >= 2;
   const necesitaTipoTarjeta = selectedMethod === "TARJETA" || (selectedMethod === "MIXTO" && splitAmounts.TARJETA > 0);
   const canConfirm = !!selectedMethod && (selectedMethod !== "MIXTO" || splitReady) && (!necesitaTipoTarjeta || !!cardType);
   // Completa un medio con lo que falta para llegar al total
@@ -803,6 +812,9 @@ export default function PosPage() {
     setSelectedMethod(null);
     setCardType(null);
     setSplitInputs({ EFECTIVO: "", TARJETA: "", TRANSFERENCIA: "" });
+    setUsdInput("");
+    try { setCotizacionInput(localStorage.getItem("memberos.pos.cotizacion") || ""); } catch {}
+    setNotaInput("");
     setCheckoutError("");
     setCouponCodeInput("");
     setCouponError("");
@@ -860,7 +872,10 @@ export default function PosPage() {
           items: cart.map((c) => ({ variantId: c.variantId, qty: c.qty })),
           paymentMethod: selectedMethod,
           paymentSplit: selectedMethod === "MIXTO" ? splitAmounts : undefined,
+          usd: selectedMethod === "MIXTO" && usd > 0 ? usd : undefined,
+          cotizacion: selectedMethod === "MIXTO" && usd > 0 ? cotizacion : undefined,
           cardType: necesitaTipoTarjeta ? cardType : undefined,
+          notes: notaInput.trim(),
           couponCode: appliedCoupon?.code,
           manualDiscount,
           customerName: customerName.trim(),
@@ -883,6 +898,7 @@ export default function PosPage() {
         return;
       }
       checkoutKeyRef.current = null; // venta hecha: la proxima lleva codigo nuevo
+      if (selectedMethod === "MIXTO" && usd > 0) { try { localStorage.setItem("memberos.pos.cotizacion", String(cotizacion)); } catch {} }
       setLastSale({
         orderId: data.orderId,
         orderNumber: data.orderNumber,
@@ -1405,7 +1421,7 @@ export default function PosPage() {
                   cursor: "pointer",
                 }}
               >
-                Dividir pago <span style={{ fontWeight: 400, opacity: 0.7 }}>· efectivo, tarjeta y/o transferencia</span>
+                Dividir pago <span style={{ fontWeight: 400, opacity: 0.7 }}>o dólares</span>
               </button>
             </div>
 
@@ -1451,6 +1467,21 @@ export default function PosPage() {
                     </button>
                   </div>
                 ))}
+                <div style={{ borderTop: "1px solid #F4F4F4", paddingTop: "10px", marginBottom: "8px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <span style={{ width: "96px", fontSize: "13px", fontWeight: "600", flexShrink: 0 }}>Dólares</span>
+                    <input type="number" inputMode="decimal" value={usdInput} onChange={(e) => setUsdInput(e.target.value)} placeholder="US$0" aria-label="Dólares billete"
+                      style={{ flex: 1, minWidth: 0, padding: "10px 12px", fontSize: "14px", border: "1px solid #E8E8E8", borderRadius: "8px", boxSizing: "border-box" }} />
+                  </div>
+                  {usd > 0 && (
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "8px" }}>
+                      <span style={{ width: "96px", fontSize: "13px", color: "#737373", flexShrink: 0 }}>Dólar a</span>
+                      <input type="number" inputMode="decimal" value={cotizacionInput} onChange={(e) => setCotizacionInput(e.target.value)} placeholder="$ por dólar" aria-label="Cotización del dólar"
+                        style={{ flex: 1, minWidth: 0, padding: "10px 12px", fontSize: "14px", border: "1px solid " + (cotizacion > 0 ? "#E8E8E8" : "#D97706"), borderRadius: "8px", boxSizing: "border-box" }} />
+                    </div>
+                  )}
+                  {usdEnPesos > 0 && <p style={{ fontSize: "12px", color: "#737373", marginTop: "6px", textAlign: "right" }}>{usdTxt(usd)} = ${usdEnPesos.toLocaleString("es-AR")}</p>}
+                </div>
                 <div
                   style={{
                     marginTop: "4px",
@@ -1462,7 +1493,11 @@ export default function PosPage() {
                     color: splitReady ? "#16A34A" : "#92400E",
                   }}
                 >
-                  {splitReady
+                  {usd > 0 && !cotizacion
+                    ? "Poné a cuánto tomás el dólar"
+                    : vueltoPesos > 0
+                    ? "Dale de vuelto $" + Math.round(vueltoPesos).toLocaleString("es-AR") + " en pesos"
+                    : splitReady
                     ? "Suma justo $" + Math.round(totalToCharge).toLocaleString("es-AR")
                     : splitRemaining > 1
                     ? "Faltan $" + Math.round(splitRemaining).toLocaleString("es-AR")
@@ -1565,6 +1600,12 @@ export default function PosPage() {
                 </div>
               </div>
             )}
+
+            <div style={{ marginBottom: "16px" }}>
+              <label htmlFor="nota-venta" style={{ fontSize: "11px", color: "#A3A3A3", textTransform: "uppercase", letterSpacing: "0.06em" }}>Nota (opcional, no la ve el cliente)</label>
+              <textarea id="nota-venta" value={notaInput} onChange={(e) => setNotaInput(e.target.value)} rows={2} maxLength={500} placeholder="Ej: pasa mañana a cambiar el talle"
+                style={{ width: "100%", padding: "10px 12px", fontSize: "14px", fontFamily: "inherit", border: "1px solid #E8E8E8", borderRadius: "8px", marginTop: "6px", boxSizing: "border-box", resize: "vertical", display: "block" }} />
+            </div>
 
             <div style={{ marginBottom: "16px" }}>
               {!showCustomerFields ? (
@@ -1802,6 +1843,7 @@ export default function PosPage() {
                       detalle={new Date(s.createdAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" }) + " · " + (s.paymentLabel || PAYMENT_LABELS[(s.paymentMethod as PaymentMethod) || "EFECTIVO"] || s.paymentMethod) + (s.sellerName ? " · vendió " + s.sellerName.split(" ")[0] : "")}
                       total={s.total}
                       voided={voided}
+                      nota={s.notes}
                     />
                     </div>
                   );

@@ -24,6 +24,7 @@ export default function DailySummaryEmail({ dia, r, panelUrl }: { dia: string; r
         <Fila label="Efectivo" value={pesos(Math.round(r.local.EFECTIVO))} />
         <Fila label="Tarjeta" value={pesos(Math.round(r.local.TARJETA))} />
         <Fila label="Transferencia" value={pesos(Math.round(r.local.TRANSFERENCIA))} />
+        {r.local.DOLARES > 0 && <Fila label="Dólares (en pesos)" value={pesos(Math.round(r.local.DOLARES))} />}
         <Fila label="Total local" value={pesos(Math.round(r.local.total))} fuerte />
         {r.porVendedora.map((v) => (
           <Fila key={v.nombre} label={v.nombre.split(" ")[0] + " (" + v.ventas + ")"} value={pesos(Math.round(v.total))} />

@@ -19,8 +19,8 @@ export const ventaItems = (items: { productName: string; size: string; quantity:
 export const nombreCliente = (o: { guestFirstName: string | null; guestLastName: string | null }) =>
   [o.guestFirstName, o.guestLastName].filter(Boolean).join(" ");
 
-export default function VentaFila({ id, orderNumber, customer, items, detalle, total, voided, linkLabel = "Ver", padding = "12px 0" }: {
-  id: string; orderNumber: number; customer: string; items: VentaItem[]; detalle: string; total: number; voided: boolean; linkLabel?: string; padding?: string;
+export default function VentaFila({ id, orderNumber, customer, items, detalle, total, voided, linkLabel = "Ver", padding = "12px 0", nota }: {
+  id: string; orderNumber: number; customer: string; items: VentaItem[]; detalle: string; total: number; voided: boolean; linkLabel?: string; padding?: string; nota?: string | null;
 }) {
   const foto = items.find((i) => i.image)?.image;
   const unidades = items.reduce((a, i) => a + i.quantity, 0);
@@ -42,6 +42,7 @@ export default function VentaFila({ id, orderNumber, customer, items, detalle, t
           <p key={n} style={{ fontSize: "12px", color: "#525252" }}>{i.quantity > 1 ? i.quantity + " × " : ""}{i.name} · talle {i.size}</p>
         ))}
         <p style={{ fontSize: "11px", color: "#737373", marginTop: "2px" }}>#{orderNumber} · {detalle}</p>
+        {nota && <p style={{ fontSize: "12px", marginTop: "4px", padding: "6px 8px", backgroundColor: "#F4F4F4", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{nota}</p>}
       </div>
       <div style={{ textAlign: "right", flexShrink: 0 }}>
         <p style={{ fontSize: "14px", fontWeight: 700, textDecoration: tachado }}>${total.toLocaleString("es-AR")}</p>
