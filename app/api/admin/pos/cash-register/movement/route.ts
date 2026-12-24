@@ -30,4 +30,25 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "No se pudo registrar" }, { status: 500 });
   }
 }
+// Anula un movimiento mal cargado de la caja abierta. No se borra: queda en $0 (no suma ni
+// resta en ningun total) y con el monto original y quien lo anulo en el motivo.
+export async function PATCH(request: NextRequest) {
+  try {
+    const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+    if (!token?.id) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+    const { id } = await request.json();
+    const mov = await prisma.cashMovement.findUnique({ where: { id: String(id || "") } });
+    if (!mov) return NextResponse.json({ error: "No se encontró el movimiento" }, { status: 404 });
+    if (Number(mov.amount) === 0) return NextResponse.json({ error: "Ya estaba anulado" }, { status: 400 });
+
+    const note = "ANULADO ($" + Number(mov.amount).toLocaleString("es-AR") + (token.name ? ", por " + String(token.name).split(" ")[0] : "") + ") · " + mov.note;
+    // Con guarda: solo si la caja sigue abierta y nadie lo anulo en el medio.
+    const r = await prisma.cashMovement.updateMany({ where: { id: mov.id, amount: { gt: 0 }, session: { status: "OPEN" } }, data: { amount: 0, note } });
+    if (r.count === 0) return NextResponse.json({ error: "La caja ya está cerrada: no se puede anular" }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("Error anulando movimiento de caja:", error);
+    return NextResponse.json({ error: "No se pudo anular" }, { status: 500 });
+  }
+}
 export const dynamic = "force-dynamic";

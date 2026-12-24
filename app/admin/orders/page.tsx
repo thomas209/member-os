@@ -72,7 +72,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               </p>
               <div className="ord-who" style={{flex:1}}>
                 <p style={{fontSize:"13px",fontWeight:"500"}}>
-                  {order.guestFirstName ? order.guestFirstName + " " + order.guestLastName : "Venta en local"}
+                  {order.guestFirstName ? [order.guestFirstName, order.guestLastName].filter(Boolean).join(" ") : "Venta en local"}
                 </p>
                 <p style={{fontSize:"11px",color:"#737373"}}>{order.guestEmail || "—"}</p>
               </div>

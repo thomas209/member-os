@@ -191,9 +191,11 @@ export default async function CashHistoryDetailPage({ params }: { params: Promis
                     {m.createdByName ? " · " + m.createdByName.split(" ")[0] : ""}
                   </span>
                 </span>
-                <span style={{ fontWeight: 600, color: m.type === "INGRESO" ? "#16A34A" : "#DC2626", whiteSpace: "nowrap" }}>
-                  {m.type === "INGRESO" ? "+" : "-"}${Number(m.amount).toLocaleString("es-AR")}
-                </span>
+                {Number(m.amount) > 0 && (
+                  <span style={{ fontWeight: 600, color: m.type === "INGRESO" ? "#16A34A" : "#DC2626", whiteSpace: "nowrap" }}>
+                    {m.type === "INGRESO" ? "+" : "-"}${Number(m.amount).toLocaleString("es-AR")}
+                  </span>
+                )}
               </div>
             ))}
           </div>

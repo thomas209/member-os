@@ -99,7 +99,15 @@ export async function POST(request: NextRequest) {
     // registro de cliente igual que las compras online (no hace falta
     // que tenga cuenta). Si no se cargo email, la venta sigue quedando
     // como venta anonima, sin romper nada del flujo actual.
-    const customerId = customerEmail
+    // Si lo eligieron del buscador, se usa esa ficha y no se crea otra
+    // (solo se le completa el telefono si no tenia).
+    const elegido = body.customerId ? await prisma.customer.findUnique({ where: { id: String(body.customerId) }, select: { id: true, phone: true } }) : null;
+    if (elegido && !elegido.phone && customerPhone) {
+      await prisma.customer.update({ where: { id: elegido.id }, data: { phone: customerPhone } });
+    }
+    const customerId = elegido
+      ? elegido.id
+      : customerEmail
       ? await upsertCustomerByEmail({
           email: customerEmail,
           firstName: guestFirstName,

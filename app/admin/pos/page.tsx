@@ -4,6 +4,8 @@ import { diaAR, esDeOtroDia } from "@/lib/diaAR";
 import VentaFila, { type VentaItem } from "@/components/pos/VentaFila";
 import { buildWhatsappLink } from "@/lib/whatsapp";
 import CierreCaja from "@/components/pos/CierreCaja";
+import ClienteVenta, { SIN_CLIENTE, mailValido, type ClienteDatos } from "@/components/pos/ClienteVenta";
+import MovimientosTurno, { type Movimiento } from "@/components/pos/MovimientosTurno";
 import { CARD_TYPES, usdTxt, type CardType } from "@/lib/payment-split";
 
 const CARD_BUTTONS: Record<CardType, string> = { DEBITO: "Débito", CREDITO_1: "Crédito 1 pago", CREDITO_3: "Crédito 3 cuotas" };
@@ -247,26 +249,7 @@ export default function PosPage() {
   const [manualDiscountMode, setManualDiscountMode] = useState<"PERCENT" | "AMOUNT">("PERCENT");
 
   // --- Datos del cliente (opcionales, se cargan al momento de cobrar) ---
-  const [showCustomerFields, setShowCustomerFields] = useState(false);
-  const [customerName, setCustomerName] = useState("");
-  const [customerEmail, setCustomerEmail] = useState("");
-  const [customerPhone, setCustomerPhone] = useState("");
-  // Autocompletar: clientes que ya compraron (local o web)
-  const [clienteSugs, setClienteSugs] = useState<{ firstName: string; lastName: string; email: string; phone: string | null }[]>([]);
-  const clienteTimer = useRef<any>(null);
-  const buscarCliente = (q: string) => {
-    if (clienteTimer.current) clearTimeout(clienteTimer.current);
-    if (q.trim().length < 3) { setClienteSugs([]); return; }
-    clienteTimer.current = setTimeout(() => {
-      fetch("/api/admin/pos/customers?q=" + encodeURIComponent(q.trim())).then((r) => r.json()).then((d) => setClienteSugs(d.customers || [])).catch(() => {});
-    }, 300);
-  };
-  const elegirCliente = (c: { firstName: string; lastName: string; email: string; phone: string | null }) => {
-    setCustomerName((c.firstName + " " + c.lastName).trim());
-    setCustomerEmail(c.email);
-    setCustomerPhone(c.phone || "");
-    setClienteSugs([]);
-  };
+  const [cliente, setCliente] = useState<ClienteDatos>(SIN_CLIENTE);
 
   // --- Historial de ventas del turno ---
   // Caja que quedo abierta de otro dia: se avisa arriba y antes de cobrar
@@ -311,11 +294,34 @@ export default function PosPage() {
     setSplitInputs((prev) => ({ ...prev, [m]: rest ? String(rest) : "" }));
   };
 
+  // Efectivo que tiene que haber ahora en la caja (pesos, y dolares aparte) y movimientos del turno
+  const [efectivo, setEfectivo] = useState<{ pesos: number; usd: number; movimientos: Movimiento[] } | null>(null);
+  const guardarEfectivo = (d: any) => setEfectivo(d?.session ? { pesos: Number(d.expectedCash) || 0, usd: Number(d.usd) || 0, movimientos: d.movements || [] } : null);
+  // Solo actualiza el numero: si falla la conexion deja el que estaba y no toca la caja abierta.
+  const refrescarEfectivo = async () => {
+    try {
+      const res = await fetch("/api/admin/pos/cash-register/current");
+      if (res.ok) guardarEfectivo(await res.json());
+    } catch {}
+  };
+  // Al volver a la pestaña (ej. despues de anular una venta en el comprobante) y cada 30 s
+  // por si cobraron desde otro dispositivo.
+  useEffect(() => {
+    if (!cashSession) return;
+    const ver = () => { if (document.visibilityState === "visible") refrescarEfectivo(); };
+    const t = setInterval(ver, 30000);
+    document.addEventListener("visibilitychange", ver);
+    window.addEventListener("focus", ver);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", ver); window.removeEventListener("focus", ver); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cashSession?.id]);
+
   const fetchCashSession = async () => {
     try {
       const res = await fetch("/api/admin/pos/cash-register/current");
       const data = await res.json();
       setCashSession(data.session ?? null);
+      guardarEfectivo(data);
       // Caja cerrada: el monto inicial arranca con el fondo que se dejo en el ultimo cierre
       if (!data.session && typeof data.ultimoFondo === "number") setOpeningAmountInput((v) => v || String(data.ultimoFondo));
       return data;
@@ -412,6 +418,7 @@ export default function PosPage() {
       setMovOk((movType === "INGRESO" ? "Ingreso" : movType === "GASTO" ? "Gasto" : "Retiro") + " de $" + amount.toLocaleString("es-AR") + " registrado");
       setShowMovModal(false);
       setMovAmount(""); setMovNote("");
+      refrescarEfectivo();
     } catch {
       setMovError("Error de conexión");
     }
@@ -815,16 +822,13 @@ export default function PosPage() {
     setUsdInput("");
     try { setCotizacionInput(localStorage.getItem("memberos.pos.cotizacion") || ""); } catch {}
     setNotaInput("");
+    setCliente(SIN_CLIENTE);
     setCheckoutError("");
     setCouponCodeInput("");
     setCouponError("");
     setAppliedCoupon(null);
     setManualDiscountInput("");
     setManualDiscountMode("PERCENT");
-    setShowCustomerFields(false);
-    setCustomerName("");
-    setCustomerEmail("");
-    setCustomerPhone("");
     setShowPaymentModal(true);
   };
 
@@ -860,6 +864,7 @@ export default function PosPage() {
   const confirmCheckout = async () => {
     if (!canConfirm || !selectedMethod || cart.length === 0) return;
     if (busyRef.current) return; // doble toque
+    if (!cliente.id && !mailValido(cliente.email)) return setCheckoutError("El mail del cliente está incompleto. Corregilo o borralo.");
     busyRef.current = true;
     if (!checkoutKeyRef.current) checkoutKeyRef.current = nuevoCodigo();
     setCheckingOut(true);
@@ -878,9 +883,10 @@ export default function PosPage() {
           notes: notaInput.trim(),
           couponCode: appliedCoupon?.code,
           manualDiscount,
-          customerName: customerName.trim(),
-          customerEmail: customerEmail.trim(),
-          customerPhone: customerPhone.trim(),
+          customerId: cliente.id || undefined,
+          customerName: cliente.name.trim(),
+          customerEmail: cliente.email.trim(),
+          customerPhone: cliente.phone.trim(),
           idempotencyKey: checkoutKeyRef.current,
         }),
       });
@@ -903,20 +909,17 @@ export default function PosPage() {
         orderId: data.orderId,
         orderNumber: data.orderNumber,
         total: data.total,
-        customerName: customerName.trim(),
-        customerPhone: customerPhone.trim(),
+        customerName: cliente.name.trim(),
+        customerPhone: cliente.phone.trim(),
         mailSent: !!data.mailSent,
         whatsappSent: !!data.whatsappSent,
       });
       setCart([]);
       setLastScanned(null);
+      refrescarEfectivo();
       setShowPaymentModal(false);
       setAppliedCoupon(null);
       setManualDiscountInput("");
-      setCustomerName("");
-      setCustomerEmail("");
-      setCustomerPhone("");
-      setClienteSugs([]);
     } catch {
       setCheckoutError(
         "Se perdió la conexión. Podés volver a tocar Cobrar: si la venta ya se había registrado, no se cobra dos veces."
@@ -1021,10 +1024,10 @@ export default function PosPage() {
                 <span className="pos-long">Ventas del turno</span><span className="pos-short">🧾 Ventas</span>
               </button>
               <button
-                onClick={() => { setMovError(""); setMovOk(""); setShowMovModal(true); }}
+                onClick={() => { setMovError(""); setMovOk(""); setShowMovModal(true); refrescarEfectivo(); }}
                 style={{ padding: "8px 14px", fontSize: "12px", fontWeight: "600", backgroundColor: "white", color: "#0A0A0A", border: "1px solid #E8E8E8", borderRadius: "8px", cursor: "pointer" }}
               >
-                <span className="pos-long">Retiro / gasto</span><span className="pos-short">💸 Retiro</span>
+                <span className="pos-long">Gastos y retiros</span><span className="pos-short">💸 Gastos</span>
               </button>
               <button
                 onClick={openCloseModal}
@@ -1042,6 +1045,16 @@ export default function PosPage() {
             </button>
           )}
         </div>
+
+        {cashSession && efectivo && (
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", backgroundColor: "white", border: "1px solid #E8E8E8", borderRadius: "8px", padding: "10px 14px", marginBottom: "12px" }}>
+            <span style={{ fontSize: "13px", color: "#525252" }}>Efectivo en caja ahora</span>
+            <span style={{ textAlign: "right" }}>
+              <b style={{ fontSize: "18px", color: efectivo.pesos < 0 ? "#DC2626" : "#0A0A0A" }}>{efectivo.pesos < 0 ? "-" : ""}${Math.abs(Math.round(efectivo.pesos)).toLocaleString("es-AR")}</b>
+              {efectivo.usd > 0 && <b style={{ fontSize: "14px", marginLeft: "10px" }}>+ {usdTxt(efectivo.usd)}</b>}
+            </span>
+          </div>
+        )}
 
         {cajaVieja && cashSession && (
           <div role="alert" style={{ backgroundColor: "white", border: "1px solid #0A0A0A", borderRadius: "8px", padding: "12px 14px", marginBottom: "12px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", fontSize: "13px" }}>
@@ -1608,54 +1621,7 @@ export default function PosPage() {
             </div>
 
             <div style={{ marginBottom: "16px" }}>
-              {!showCustomerFields ? (
-                <button
-                  onClick={() => setShowCustomerFields(true)}
-                  style={{ background: "none", border: "none", color: "#0A0A0A", fontSize: "12px", fontWeight: "600", cursor: "pointer", padding: 0, textDecoration: "underline" }}
-                >
-                  + Agregar datos del cliente (opcional)
-                </button>
-              ) : (
-                <div style={{ border: "1px solid #E8E8E8", borderRadius: "8px", padding: "12px" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-                    <label style={{ fontSize: "11px", color: "#A3A3A3", textTransform: "uppercase", letterSpacing: "0.06em" }}>Datos del cliente (opcional)</label>
-                    <button onClick={() => setShowCustomerFields(false)} style={{ background: "none", border: "none", color: "#737373", cursor: "pointer", fontSize: "14px" }}>×</button>
-                  </div>
-                  <input
-                    type="text"
-                    value={customerName}
-                    onChange={(e) => { setCustomerName(e.target.value); buscarCliente(e.target.value); }}
-                    placeholder="Nombre y apellido"
-                    style={{ width: "100%", padding: "10px 12px", fontSize: "13px", border: "1px solid #E8E8E8", borderRadius: "8px", marginBottom: "8px", boxSizing: "border-box" }}
-                  />
-                  <input
-                    type="email"
-                    value={customerEmail}
-                    onChange={(e) => { setCustomerEmail(e.target.value); buscarCliente(e.target.value); }}
-                    placeholder="Email"
-                    style={{ width: "100%", padding: "10px 12px", fontSize: "13px", border: "1px solid #E8E8E8", borderRadius: "8px", marginBottom: "8px", boxSizing: "border-box" }}
-                  />
-                  <input
-                    type="tel"
-                    value={customerPhone}
-                    onChange={(e) => { setCustomerPhone(e.target.value); buscarCliente(e.target.value); }}
-                    placeholder="Telefono"
-                    style={{ width: "100%", padding: "10px 12px", fontSize: "13px", border: "1px solid #E8E8E8", borderRadius: "8px", boxSizing: "border-box" }}
-                  />
-                  {clienteSugs.length > 0 && (
-                    <div style={{ marginTop: "8px", border: "1px solid #E8E8E8", borderRadius: "8px", overflow: "hidden" }}>
-                      <p style={{ fontSize: "11px", color: "#737373", padding: "8px 10px 4px" }}>¿Es alguno de estos clientes?</p>
-                      {clienteSugs.map((c) => (
-                        <button key={c.email} onClick={() => elegirCliente(c)}
-                          style={{ display: "block", width: "100%", textAlign: "left", padding: "10px", border: "none", borderTop: "1px solid #F4F4F4", background: "white", cursor: "pointer" }}>
-                          <span style={{ fontSize: "13px", fontWeight: 600 }}>{c.firstName} {c.lastName}</span>
-                          <span style={{ display: "block", fontSize: "12px", color: "#737373" }}>{c.email}{c.phone ? " · " + c.phone : ""}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
+              <ClienteVenta value={cliente} onChange={setCliente} />
             </div>
 
             {checkoutError && (
@@ -1750,7 +1716,7 @@ export default function PosPage() {
       {showMovModal && (
         <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, padding: "16px" }}>
           <div style={{ backgroundColor: "white", borderRadius: "12px", padding: "24px", width: "100%", maxWidth: "380px", maxHeight: "calc(100dvh - 32px)", overflowY: "auto" }}>
-            <h2 style={{ fontSize: "18px", fontWeight: "700", marginBottom: "4px" }}>Movimiento de efectivo</h2>
+            <h2 style={{ fontSize: "18px", fontWeight: "700", marginBottom: "4px" }}>Gastos y retiros</h2>
             <p style={{ fontSize: "13px", color: "#737373", marginBottom: "16px" }}>Se descuenta (o suma) del efectivo esperado al cerrar la caja.</p>
             <div style={{ display: "flex", gap: "6px", marginBottom: "14px" }}>
               {(["RETIRO", "GASTO", "INGRESO"] as const).map((t) => (
@@ -1776,6 +1742,7 @@ export default function PosPage() {
                 {movSaving ? "Guardando…" : "Registrar"}
               </button>
             </div>
+            <MovimientosTurno lista={efectivo?.movimientos || []} onCambio={refrescarEfectivo} />
           </div>
         </div>
       )}
