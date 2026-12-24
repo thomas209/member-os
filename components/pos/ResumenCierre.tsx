@@ -120,33 +120,63 @@ function imagenCierre(r: DatosCierre): Promise<Blob | null> {
   return new Promise((res) => c.toBlob((b) => res(b), "image/png"));
 }
 
+const wsp: React.CSSProperties = { padding: "14px 8px", fontSize: "14px", fontWeight: 700, backgroundColor: "#25D366", color: "#0A0A0A", border: "none", borderRadius: "8px", cursor: "pointer" };
+
 // onDone: boton "Listo" de la pantalla de cierre. En el detalle de un cierre viejo no va.
 export default function ResumenCierre({ r, onDone }: { r: DatosCierre; onDone?: () => void }) {
   const [compartirMsg, setCompartirMsg] = useState("");
   const pos = r.posnet || {};
 
-  // Compartir la imagen del cierre: en el celu abre el menu para elegir WhatsApp;
-  // en la compu (si no se puede compartir archivos) la descarga para adjuntarla.
-  const compartir = async () => {
+  // Manda un archivo: en el celu abre el menu para elegir WhatsApp y el contacto; en la compu
+  // (si no se puede compartir) lo descarga para adjuntarlo.
+  // "tocar": el navegador pide un toque recien hecho y la preparacion tardo mas que eso.
+  const mandar = async (file: File, que: string): Promise<"ok" | "tocar"> => {
+    const nav = navigator as any;
+    if (nav.canShare && nav.canShare({ files: [file] })) {
+      try {
+        await nav.share({ files: [file], title: "Cierre de caja" });
+        return "ok";
+      } catch (e: any) {
+        if (e?.name === "AbortError") return "ok"; // cerro el menu sin elegir
+        if (e?.name === "NotAllowedError") return "tocar";
+      }
+    }
+    const url = URL.createObjectURL(file);
+    const a = document.createElement("a");
+    a.href = url; a.download = file.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    setCompartirMsg("Se descargó " + que + ": en WhatsApp, tocá el clip y adjuntalo.");
+    return "ok";
+  };
+
+  const mandarImagen = async () => {
     setCompartirMsg("");
     const blob = await imagenCierre(r);
     if (!blob) return setCompartirMsg("No se pudo armar la imagen");
-    const nombre = "cierre-caja-" + new Date(r.closedAt).toISOString().slice(0, 10) + ".png";
-    const file = new File([blob], nombre, { type: "image/png" });
-    const nav = navigator as any;
-    try {
-      if (nav.canShare && nav.canShare({ files: [file] })) {
-        await nav.share({ files: [file], title: "Cierre de caja", text: "Cierre de caja Member Club" });
-        return;
+    await mandar(new File([blob], "cierre-caja-" + new Date(r.closedAt).toISOString().slice(0, 10) + ".png", { type: "image/png" }), "la imagen");
+  };
+
+  // El Excel baja las fotos y puede tardar unos segundos: queda guardado para el segundo toque.
+  const [excel, setExcel] = useState<File | null>(null);
+  const [preparando, setPreparando] = useState(false);
+  const mandarExcel = async () => {
+    setCompartirMsg("");
+    let file = excel;
+    if (!file) {
+      setPreparando(true);
+      try {
+        const res = await fetch("/api/admin/reportes/caja?id=" + r.excelId);
+        const tipo = res.headers.get("content-type") || "";
+        if (!res.ok || !tipo.includes("spreadsheetml")) throw new Error();
+        const nombre = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") || "")?.[1] || "cierre-caja.xlsx";
+        file = new File([await res.blob()], nombre, { type: tipo });
+      } catch {
+        setPreparando(false);
+        return setCompartirMsg("No se pudo armar el Excel. Probá de nuevo.");
       }
-    } catch (e: any) {
-      if (e?.name === "AbortError") return; // cerro el menu sin elegir
+      setPreparando(false);
     }
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = nombre; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-    setCompartirMsg("Se descargó la imagen: adjuntala en WhatsApp.");
+    setExcel((await mandar(file, "el Excel")) === "tocar" ? file : null);
   };
 
   return (
@@ -215,10 +245,17 @@ export default function ResumenCierre({ r, onDone }: { r: DatosCierre; onDone?: 
         </div>
       )}
 
-      <button className="no-print" onClick={compartir}
-        style={{ width: "100%", padding: "14px", fontSize: "14px", fontWeight: 700, backgroundColor: "#25D366", color: "white", border: "none", borderRadius: "8px", cursor: "pointer", marginBottom: "8px" }}>
-        Mandar por WhatsApp (imagen)
-      </button>
+      <div className="no-print" style={{ marginBottom: "8px" }}>
+        <p style={{ fontSize: "13px", fontWeight: 600, marginBottom: "8px" }}>Mandar por WhatsApp</p>
+        <div style={{ display: "flex", gap: "8px" }}>
+          <button onClick={mandarImagen} style={{ ...wsp, flex: 1 }}>Imagen</button>
+          {r.excelId && (
+            <button onClick={mandarExcel} disabled={preparando} style={{ ...wsp, flex: 2, opacity: preparando ? 0.7 : 1 }}>
+              {preparando ? "Armando el Excel…" : excel ? "Listo, tocá para mandar" : "Excel con fotos"}
+            </button>
+          )}
+        </div>
+      </div>
       {compartirMsg && <p className="no-print" style={{ fontSize: "12px", color: "#525252", marginBottom: "8px" }}>{compartirMsg}</p>}
       {r.excelId && (
         <a className="no-print" href={"/api/admin/reportes/caja?id=" + r.excelId}
