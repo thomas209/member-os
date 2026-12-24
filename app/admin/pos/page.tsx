@@ -294,9 +294,9 @@ export default function PosPage() {
     setSplitInputs((prev) => ({ ...prev, [m]: rest ? String(rest) : "" }));
   };
 
-  // Efectivo que tiene que haber ahora en la caja (pesos, y dolares aparte) y movimientos del turno
-  const [efectivo, setEfectivo] = useState<{ pesos: number; usd: number; movimientos: Movimiento[] } | null>(null);
-  const guardarEfectivo = (d: any) => setEfectivo(d?.session ? { pesos: Number(d.expectedCash) || 0, usd: Number(d.usd) || 0, movimientos: d.movements || [] } : null);
+  // Como va la caja: efectivo que tiene que haber ahora (pesos, y dolares aparte), cobrado con transferencia y tarjeta, y movimientos del turno
+  const [efectivo, setEfectivo] = useState<{ pesos: number; usd: number; transferencia: number; tarjeta: number; movimientos: Movimiento[] } | null>(null);
+  const guardarEfectivo = (d: any) => setEfectivo(d?.session ? { pesos: Number(d.expectedCash) || 0, usd: Number(d.usd) || 0, transferencia: Number(d.totals?.TRANSFERENCIA) || 0, tarjeta: Number(d.totals?.TARJETA) || 0, movimientos: d.movements || [] } : null);
   // Solo actualiza el numero: si falla la conexion deja el que estaba y no toca la caja abierta.
   const refrescarEfectivo = async () => {
     try {
@@ -1046,13 +1046,20 @@ export default function PosPage() {
           )}
         </div>
 
+        {/* Como va la caja: efectivo que tiene que haber ahora, y lo cobrado en el turno por los otros medios */}
         {cashSession && efectivo && (
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", backgroundColor: "white", border: "1px solid #E8E8E8", borderRadius: "8px", padding: "10px 14px", marginBottom: "12px" }}>
-            <span style={{ fontSize: "13px", color: "#525252" }}>Efectivo en caja ahora</span>
-            <span style={{ textAlign: "right" }}>
-              <b style={{ fontSize: "18px", color: efectivo.pesos < 0 ? "#DC2626" : "#0A0A0A" }}>{efectivo.pesos < 0 ? "-" : ""}${Math.abs(Math.round(efectivo.pesos)).toLocaleString("es-AR")}</b>
-              {efectivo.usd > 0 && <b style={{ fontSize: "14px", marginLeft: "10px" }}>+ {usdTxt(efectivo.usd)}</b>}
-            </span>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", backgroundColor: "white", border: "1px solid #E8E8E8", borderRadius: "8px", padding: "12px 0", marginBottom: "12px" }}>
+            {[
+              { t: "Efectivo", n: efectivo.pesos },
+              { t: "Transferencias", n: efectivo.transferencia },
+              { t: "Tarjetas", n: efectivo.tarjeta },
+            ].map((x, i) => (
+              <div key={x.t} style={{ padding: "0 10px", borderLeft: i ? "1px solid #E8E8E8" : "none", minWidth: 0 }}>
+                <p style={{ fontSize: "12px", color: "#525252", marginBottom: "2px" }}>{x.t}</p>
+                <p style={{ fontSize: "clamp(13px, 3.7vw, 17px)", fontWeight: 700, whiteSpace: "nowrap", color: x.n < 0 ? "#DC2626" : "#0A0A0A" }}>{x.n < 0 ? "-" : ""}${Math.abs(Math.round(x.n)).toLocaleString("es-AR")}</p>
+                {i === 0 && efectivo.usd > 0 && <p style={{ fontSize: "13px", fontWeight: 700 }}>+ {usdTxt(efectivo.usd)}</p>}
+              </div>
+            ))}
           </div>
         )}
 
