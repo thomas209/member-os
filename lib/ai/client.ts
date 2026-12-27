@@ -35,6 +35,10 @@ export type ContentBlock =
   | { type: "image"; source: { type: "url"; url: string } }
   | { type: "image"; source: { type: "base64"; media_type: string; data: string } };
 
+// El modelo razona antes de escribir y esos tokens cuentan dentro de max_tokens.
+// Se suma este margen para que el texto no salga cortado o vacio.
+const THINKING_MARGIN = 3000;
+
 export async function callModel(opts: {
   system: string;
   user: string | ContentBlock[];
@@ -60,7 +64,8 @@ export async function callModel(opts: {
     },
     body: JSON.stringify({
       model: aiConfig.model,
-      max_tokens: opts.maxTokens ?? 800,
+      max_tokens: (opts.maxTokens ?? 800) + THINKING_MARGIN,
+      output_config: { effort: "low" }, // textos cortos: rapido y barato
       system: opts.system,
       messages: [{ role: "user", content: opts.user }],
     }),
@@ -82,6 +87,10 @@ export async function callModel(opts: {
     .map((b: { text: string }) => b.text)
     .join("")
     .trim();
+  if (!text) {
+    console.error("[ai] respuesta sin texto", data.stop_reason);
+    throw new AiError("La IA no devolvio texto. Proba de nuevo.", 502);
+  }
   const inputTokens = data.usage?.input_tokens ?? 0;
   const outputTokens = data.usage?.output_tokens ?? 0;
   const costUsd =
